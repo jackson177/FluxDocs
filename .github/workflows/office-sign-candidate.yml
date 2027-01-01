@@ -241,3 +241,43 @@ jobs:
           name: Signed-install-screens
           path: signed-screens/
           if-no-files-found: ignore
+
+  arm64-translated-ui:
+    # This exercises the actual signed ARM64 library via Android's official
+    # x86_64 native translation bridge, not physical ARM64/16 KiB proof.
+    needs: candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cecbf1807497c7ce8b3adf57f431ed88f72b7477
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: FluxDocs-1.2.0-signed-candidate
+      - name: Verify signed candidate files and prepare test dependencies
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -m pip install python-docx==1.1.2 openpyxl==3.1.5 python-pptx==1.0.2
+          sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OFFICE_RELEASE: '1'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -partition-size 4096
+          script: |
+            adb shell getprop ro.product.cpu.abilist | grep -F arm64-v8a
+            adb shell getprop ro.dalvik.vm.native.bridge | grep -F libndk_translation.so
+            adb shell getconf PAGE_SIZE
+            python3 -u smoke_office_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Signed-ARM64-translated-Office-UI
+          path: office-ui-screens/
+          if-no-files-found: ignore
