@@ -1,4 +1,4 @@
-name: Publish Flux Docs 1.1.0
+name: Publish Flux Docs 1.1.1
 on:
   push:
     branches: [main]
@@ -17,51 +17,50 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          source=e406bb327cf79c7933737c88d5ab5f76ef76a5e4
-          test "$(gh api "repos/$GH_REPO/actions/runs/53127249544" --jq '.head_sha')" = "$source"
-          test "$(gh api "repos/$GH_REPO/actions/runs/53127249544" --jq '.conclusion')" = success
+          source=35394739d3cd83c36432dd69643973f31731633a
+          test "$(gh api "repos/$GH_REPO/actions/runs/53131785815" --jq '.head_sha')" = "$source"
+          test "$(gh api "repos/$GH_REPO/actions/runs/53131785815" --jq '.conclusion')" = success
           test "$(gh api "repos/$GH_REPO/compare/$source...$GITHUB_SHA" --jq '.merge_base_commit.sha')" = "$source"
           cat > expected-paths.txt <<'PATHS'
           .github/workflows/publish-docs.yml
           README.md
-          docs/icon.svg
-          docs/screenshots/device-library.webp
-          docs/screenshots/device-reader.webp
-          docs/screenshots/device-refresh.webp
+          docs/screenshots/document-options.webp
           docs/screenshots/epub-reader.webp
+          docs/screenshots/fab-square.webp
           docs/screenshots/folder-browse.webp
           docs/screenshots/highlight.webp
-          docs/screenshots/home-empty.webp
+          docs/screenshots/home-carousel.webp
           docs/screenshots/library.webp
           docs/screenshots/light.webp
-          docs/screenshots/menu.webp
           docs/screenshots/oled.webp
           docs/screenshots/pdf-toolkit.webp
+          docs/screenshots/reader-compact.webp
           docs/screenshots/reader-continuous.webp
-          docs/screenshots/reader-horizontal.webp
-          docs/screenshots/reader-pinch.webp
+          docs/screenshots/reader-expressive-menu.webp
+          docs/screenshots/reader-large-font.webp
           docs/screenshots/scan-export.webp
           docs/screenshots/scan-filter.webp
-          docs/screenshots/scan.webp
+          docs/screenshots/sort-menu.webp
+          docs/screenshots/themed-header.webp
           PATHS
           gh api "repos/$GH_REPO/compare/$source...$GITHUB_SHA" --jq '.files[].filename' | sort > actual-paths.txt
           sort expected-paths.txt | diff -u - actual-paths.txt
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53127249544
+          run-id: 53131785815
           name: FluxDocs-signed
           github-token: ${{ github.token }}
       - name: Verify release identity and launcher
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
-          echo "0af830ef26bdf16a48e9396b947d454195b66a89e0fcd0d58f3c1bfe881de97a  FluxDocs-1.1.0.apk" | sha256sum -c -
+          echo "ae46e1b5de70b579bf58f764695c5ef6c9cf457265279b61e24d3f840b40b6c8  FluxDocs-1.1.1.apk" | sha256sum -c -
           bt="$ANDROID_HOME/build-tools/35.0.0"
-          apk=FluxDocs-1.1.0.apk
+          apk=FluxDocs-1.1.1.apk
           "$bt/apksigner" verify --verbose --print-certs "$apk" | tee signer.txt
           grep -F 'Signer #1 certificate SHA-256 digest: d861f5126dc3319ff62d6c38a5100fe2c6b232297270cadbb01f55f2269101d4' signer.txt
           "$bt/aapt" dump badging "$apk" > manifest.txt
-          grep -F "package: name='com.flux.docs' versionCode='3' versionName='1.1.0'" manifest.txt
+          grep -F "package: name='com.flux.docs' versionCode='4' versionName='1.1.1'" manifest.txt
           if grep -q '^application-debuggable' manifest.txt; then exit 1; fi
           "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest-tree.txt
           launcher_id=$(sed -nE 's/.*A: android:icon\([^)]*\)=@(0x[0-9a-fA-F]+).*/\1/p' manifest-tree.txt | awk 'NR == 1 {print}')
@@ -83,8 +82,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release download v1.0.1 --pattern FluxDocs-1.0.1.apk
-          echo 'ee5705aca5adfd5698a7fa9f957065be15b037bb50b6043f02282713c8b52929  FluxDocs-1.0.1.apk' | sha256sum -c -
+          gh release download v1.1.0 --pattern FluxDocs-1.1.0.apk
+          echo '0af830ef26bdf16a48e9396b947d454195b66a89e0fcd0d58f3c1bfe881de97a  FluxDocs-1.1.0.apk' | sha256sum -c -
       - name: Prepare populated signed upgrade check
         run: |
           cat > signed-test.py <<'PY'
@@ -159,7 +158,7 @@ jobs:
               make_pdf("UpgradeSample.pdf");make_pdf("UpgradeDevice.pdf")
               adb("push","UpgradeSample.pdf","/sdcard/Download/UpgradeSample.pdf")
               adb("push","UpgradeDevice.pdf","/sdcard/Download/UpgradeDevice.pdf")
-              adb("install","FluxDocs-1.0.1.apk");launch();tap("Not now")
+              adb("install","FluxDocs-1.1.0.apk");launch();tap("Not now")
               tap("Import document");open_picker("UpgradeSample.pdf");find("PDF page 1",45)
               tap("Bookmark page");tap("Note");tap("Note");text("Keep-me");back();tap("Save");shot("before")
               tap("Back")
@@ -168,8 +167,8 @@ jobs:
               shell("am","force-stop","com.flux.docs");launch();tap_tab("Library");tap("UpgradeDevice");find("PDF page 1",45)
               tap("Bookmark page");tap("Back")
               shell("am","force-stop","com.flux.docs")
-              adb("install","-r","FluxDocs-1.1.0.apk")
-              assert b"versionName=1.1.0" in shell("dumpsys","package","com.flux.docs")
+              adb("install","-r","FluxDocs-1.1.1.apk")
+              assert b"versionName=1.1.1" in shell("dumpsys","package","com.flux.docs")
               launch();tap_tab("Library");tap("UpgradeSample");find("PDF page 1",45)
               tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");find("1 · Keep-me");shot("retained");tap("Close");tap("Back")
               shell("appops","set","--uid","com.flux.docs","MANAGE_EXTERNAL_STORAGE","allow")
@@ -199,17 +198,18 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          **Flux Docs 1.1.0** — Android 8.0 or newer.
+          **Flux Docs 1.1.1** — Android 8.0 or newer.
 
-          - Swipe left/right through PDF pages or EPUB chapters, or switch to continuous vertical reading. Pinch and double-tap to zoom; drag zoomed pages.
-          - PDF toolkit: merge, split, compress eligible images, reorder, rotate and extract pages as new documents. Annotated PDF export retains the original PDF text and geometry.
-          - Library thumbnails, browsing real device folders, sorting and search.
-          - Improved multi-page scanner with retained filters, A4 fit or original proportions, and on-device Arabic/English OCR with a searchable PDF export option.
-          - Exact Flux navigation, dynamic colors, light, dark and OLED themes. Originals are not edited or deleted by the toolkit. Install over signed 1.0.1.
+          - Recent PDF hero carousel based on Flux Files; swipe through previews and open a selected PDF.
+          - Tap the top-left icon to switch to wallpaper-themed artwork; the setting is also available in Preferences.
+          - Refined expressive menus, action sheets and dialogs with rounded shapes and dynamic colors.
+          - Reader tool pills and footer adapt to screen width and accessibility font size; scanner actions remain visible.
+          - Scan FAB transitions from extended rectangle to a rounded 56 dp square, following Flux Weather.
+          - Preserves all 1.1.0 functionality, including offline Arabic/English searchable scans and PDF toolkit. Install over signed 1.1.0.
 
-          [Verified Android build and tests](https://github.com/jackson177/FluxDocs/actions/runs/53127249544)
+          [Verified Android build and tests](https://github.com/jackson177/FluxDocs/actions/runs/53131785815)
           NOTES
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
-          gh release create v1.1.0 FluxDocs-1.1.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'Flux Docs 1.1.0' --notes-file notes.md
-          gh release download v1.1.0 --pattern '*.apk' --dir verify
+          gh release create v1.1.1 FluxDocs-1.1.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'Flux Docs 1.1.1' --notes-file notes.md
+          gh release download v1.1.1 --pattern '*.apk' --dir verify
           (cd verify && sha256sum -c ../SHA256SUMS)
