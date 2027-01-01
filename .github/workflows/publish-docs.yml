@@ -1,4 +1,4 @@
-name: Publish Flux Docs 1.0.0
+name: Publish Flux Docs 1.0.1
 on:
   push:
     branches: [main]
@@ -17,9 +17,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          source=3980f4578899610af67d12ae88209ccf1873b53b
-          test "$(gh api "repos/$GH_REPO/actions/runs/53064298421" --jq '.head_sha')" = "$source"
-          test "$(gh api "repos/$GH_REPO/actions/runs/53064298421" --jq '.conclusion')" = success
+          source=5b13070a1930c7326ee853e8a92f3ed69f0b7d7e
+          test "$(gh api "repos/$GH_REPO/actions/runs/53066175289" --jq '.head_sha')" = "$source"
+          test "$(gh api "repos/$GH_REPO/actions/runs/53066175289" --jq '.conclusion')" = success
           test "$(gh api "repos/$GH_REPO/compare/$source...$GITHUB_SHA" --jq '.merge_base_commit.sha')" = "$source"
           cat > expected-paths.txt <<'PATHS'
           .github/workflows/publish-docs.yml
@@ -33,12 +33,15 @@ jobs:
           docs/screenshots/scan-filter.webp
           docs/screenshots/light.webp
           docs/screenshots/oled.webp
+          docs/screenshots/device-library.webp
+          docs/screenshots/device-reader.webp
+          docs/screenshots/device-refresh.webp
           PATHS
           gh api "repos/$GH_REPO/compare/$source...$GITHUB_SHA" --jq '.files[].filename' | sort > actual-paths.txt
           sort expected-paths.txt | diff -u - actual-paths.txt
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53064298421
+          run-id: 53066175289
           name: FluxDocs-signed
           github-token: ${{ github.token }}
       - name: Verify release identity and launcher
@@ -46,11 +49,11 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           bt="$ANDROID_HOME/build-tools/35.0.0"
-          apk=FluxDocs-1.0.0.apk
+          apk=FluxDocs-1.0.1.apk
           "$bt/apksigner" verify --verbose --print-certs "$apk" | tee signer.txt
           grep -F 'Signer #1 certificate SHA-256 digest: d861f5126dc3319ff62d6c38a5100fe2c6b232297270cadbb01f55f2269101d4' signer.txt
           "$bt/aapt" dump badging "$apk" > manifest.txt
-          grep -F "package: name='com.flux.docs' versionCode='1' versionName='1.0.0'" manifest.txt
+          grep -F "package: name='com.flux.docs' versionCode='2' versionName='1.0.1'" manifest.txt
           if grep -q '^application-debuggable' manifest.txt; then exit 1; fi
           "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest-tree.txt
           launcher_id=$(sed -nE 's/.*A: android:icon\([^)]*\)=@(0x[0-9a-fA-F]+).*/\1/p' manifest-tree.txt | awk 'NR == 1 {print}')
@@ -67,24 +70,101 @@ jobs:
           done
           test "$verified" = true
           sudo chmod 666 /dev/kvm
-      - name: Prepare signed install check
+      - name: Fetch previous signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download v1.0.0 --pattern FluxDocs-1.0.0.apk
+          echo 'f138eece0929080af11d703f62a4c4d045d9c220f3da73dd92291b3cbb02dc4f  FluxDocs-1.0.0.apk' | sha256sum -c -
+      - name: Prepare populated signed upgrade check
         run: |
           cat > signed-test.py <<'PY'
-          import subprocess as sp, time, pathlib, xml.etree.ElementTree as ET
+          import os, pathlib, subprocess as sp, xml.etree.ElementTree as ET, re, time, zipfile, zlib, struct
+          p=pathlib.Path("signed-screens");p.mkdir(exist_ok=True)
           def adb(*a):return sp.check_output(["adb",*map(str,a)],timeout=60)
           def shell(*a):return adb("shell",*a)
-          adb("install","FluxDocs-1.0.0.apk")
-          assert b"versionName=1.0.0" in shell("dumpsys","package","com.flux.docs")
-          shell("am","start","-W","-n","com.flux.docs/.MainActivity")
-          time.sleep(3)
-          shell("uiautomator","dump","/sdcard/ui.xml")
-          root=ET.fromstring(adb("exec-out","cat","/sdcard/ui.xml"))
-          texts=[n.get("text")for n in root.iter()]
-          assert "flux docs" in texts,texts
-          assert all(x in texts for x in ("Home","Library","Scan","Menu")),texts
-          out=pathlib.Path("signed-screens");out.mkdir(exist_ok=True)
-          (out/"home.png").write_bytes(adb("exec-out","screencap","-p"))
-          print("Signed app installs, opens and presents all four Flux tabs.")
+          def nodes():
+              shell("uiautomator","dump","/sdcard/ui.xml")
+              return list(ET.fromstring(adb("exec-out","cat","/sdcard/ui.xml")).iter())
+          def find(label,timeout=30):
+              end=time.monotonic()+timeout;ns=[]
+              while time.monotonic()<end:
+                  ns=nodes()
+                  for n in ns:
+                      if label in [n.get("text","").strip(),n.get("content-desc","").strip()] or n.get("content-desc","").startswith(label+","):return n
+                  time.sleep(.4)
+              raise AssertionError((label,[(n.get("text"),n.get("content-desc")) for n in ns if n.get("text") or n.get("content-desc")]))
+          def tap(label,timeout=30):
+              n=find(label,timeout);x,y,a,b=map(int,re.findall(r'\d+',n.get("bounds")));shell("input","tap",(x+a)//2,(y+b)//2);time.sleep(.65)
+          def tap_tab(label):
+              # Home also has a Scan action. Select the actual bottom tab.
+              candidates=[n for n in nodes() if label in [n.get("text","").strip(),n.get("content-desc","").strip()]]
+              assert candidates,label
+              n=max(candidates,key=lambda n:int(re.findall(r'\d+',n.get("bounds"))[1]))
+              x,y,a,b=map(int,re.findall(r'\d+',n.get("bounds")));shell("input","tap",(x+a)//2,(y+b)//2);time.sleep(.7)
+          def shot(name):(p/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
+          def launch():shell("am","start","-W","-n","com.flux.docs/.MainActivity");time.sleep(1.5)
+          def text(s):shell("input","text",s.replace(" ","%s"));time.sleep(.4)
+          def back():shell("input","keyevent",4);time.sleep(.6)
+          def make_pdf(path):
+              content=b"BT /F1 26 Tf 50 700 Td (Flux document test) Tj 0 -45 Td (Searchable sample invoice) Tj ET"
+              objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(content)).encode()+b" >>\nstream\n"+content+b"\nendstream"]
+              b=b"%PDF-1.4\n"; offsets=[0]
+              for i,o in enumerate(objs,1):offsets.append(len(b));b+=f"{i} 0 obj\n".encode()+o+b"\nendobj\n"
+              pos=len(b);b+=f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode()+b"".join(f"{o:010d} 00000 n \n".encode()for o in offsets[1:])+f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{pos}\n%%EOF\n".encode()
+              pathlib.Path(path).write_bytes(b)
+          def make_epub(path):
+              with zipfile.ZipFile(path,"w")as z:
+                  z.writestr("mimetype","application/epub+zip")
+                  z.writestr("META-INF/container.xml",'<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+                  z.writestr("OPS/book.opf",'<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><manifest><item id="c1" href="one.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="two.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>')
+                  z.writestr("OPS/one.xhtml","<html><body><h1>First chapter</h1><p>Flux EPUB reader test.</p></body></html>")
+                  z.writestr("OPS/two.xhtml","<html><body><h1>Second chapter</h1><p>Find the word sapphire.</p></body></html>")
+          def make_photo(path):
+              w,h=600,800
+              def chunk(t,v):return struct.pack("!I",len(v))+t+v+struct.pack("!I",zlib.crc32(t+v)&0xffffffff)
+              rows=[]
+              for y in range(h):
+                  row=bytearray([0])
+                  for x in range(w):
+                      inside=60<x<540 and 100<y<720
+                      val=245 if inside else 45
+                      if inside and 150<x<450 and 220<y<600 and y%50<8:val=60
+                      row+=bytes([val,val,val])
+                  rows.append(row)
+              pathlib.Path(path).write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack("!2I5B",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows)))+chunk(b"IEND",b""))
+          def open_picker(name,photo=False):
+              # Select from Downloads in the standard Android document provider.
+              try:tap(name,5)
+              except AssertionError:
+                  try:tap("Show roots",4)
+                  except AssertionError:
+                      try:tap("Open from",4)
+                      except AssertionError:shell("input","tap",45,87)
+                  tap("Downloads");tap(name)
+              if photo:
+                  try:tap("Open",5)
+                  except AssertionError:pass
+          try:
+              shell("wm","size","900x2000");shell("wm","density","360");shell("cmd","uimode","night","yes")
+              make_pdf("UpgradeSample.pdf");make_pdf("UpgradeDevice.pdf")
+              adb("push","UpgradeSample.pdf","/sdcard/Download/UpgradeSample.pdf")
+              adb("push","UpgradeDevice.pdf","/sdcard/Download/UpgradeDevice.pdf")
+              adb("install","FluxDocs-1.0.0.apk");launch()
+              tap("Import document");open_picker("UpgradeSample.pdf");find("PDF page 1",45)
+              tap("Bookmark page");tap("Note");tap("Note");text("Keep-me");back();tap("Save");shot("before")
+              shell("am","force-stop","com.flux.docs")
+              adb("install","-r","FluxDocs-1.0.1.apk")
+              assert b"versionName=1.0.1" in shell("dumpsys","package","com.flux.docs")
+              launch();tap("Not now");tap_tab("Library");tap("UpgradeSample");find("PDF page 1",45)
+              tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");find("1 · Keep-me");shot("retained");tap("Close");tap("Back")
+              shell("appops","set","--uid","com.flux.docs","MANAGE_EXTERNAL_STORAGE","allow")
+              shell("am","force-stop","com.flux.docs");launch();tap_tab("Library");find("UpgradeDevice",45);shot("device-library")
+              tap("UpgradeDevice");find("PDF page 1",45);shot("device-reader")
+              print("Signed in-place upgrade preserved imported PDF, bookmark and note; automatic device PDF discovery and opening passed.")
+          finally:
+              shot("final");(p/"crashes.txt").write_bytes(adb("logcat","-b","crash","-d"))
           PY
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -106,19 +186,18 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          **Flux Docs 1.0.0** — Android 8.0 or newer.
+          **Flux Docs 1.0.1** — Android 8.0 or newer.
 
-          - Camera document scanner with automatic detection, crop, perspective correction and filters through the Android smart scanner on supported devices.
-          - Native photo import/editor, page reordering, rotation, crop, filters, and multi-page PDF creation.
-          - PDF and text EPUB reader with bookmarks, notes, search, dark reading and zoom.
-          - On-device Latin-script OCR, PDF highlighting and drawn signatures; original and flattened annotated PDF export.
-          - Local document library with favorites, folders, sharing and full Flux dynamic colors.
+          - Automatic discovery of accessible PDFs and EPUBs after optional Android storage permission. Finds documents in shared internal and removable storage without importing duplicate copies.
+          - Automatic refresh when reopening; tap Device library to refresh manually. Hide individual files without deleting originals, restore from Preferences.
+          - Existing imported documents, notes and bookmarks retained during signed upgrade. All scanner, reader and Flux design features preserved.
+          - Fixed the Photos button layout and duplicate EPUB chapter headings.
+          
+          On first launch, choose **Allow access** and enable all-files access in Android Settings. Flux Docs reads only PDF/EPUB names and metadata for indexing, does not upload documents, and cannot access protected app-private folders. Decline to keep manual import only.
 
-          The 74 dp dock uses the same geometry and Menu artwork as the other Flux apps. Smart camera detection requires supported Google Play services and may download a scanner module on first use. DRM EPUBs, complex ebook layouts and non-Latin OCR are not supported in this release.
-
-          [Verified build and Android tests](https://github.com/jackson177/FluxDocs/actions/runs/53064298421)
+          [Verified build and Android tests](https://github.com/jackson177/FluxDocs/actions/runs/53066175289)
           NOTES
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
-          gh release create v1.0.0 FluxDocs-1.0.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'Flux Docs 1.0.0' --notes-file notes.md
-          gh release download v1.0.0 --pattern '*.apk' --dir verify
+          gh release create v1.0.1 FluxDocs-1.0.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'Flux Docs 1.0.1' --notes-file notes.md
+          gh release download v1.0.1 --pattern '*.apk' --dir verify
           (cd verify && sha256sum -c ../SHA256SUMS)

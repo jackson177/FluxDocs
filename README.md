@@ -2,10 +2,17 @@
   <h1>Flux Docs</h1>
   <p>Scan, read and organize documents with Material 3 Expressive.</p>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android" alt="Android 8.0 or newer">
-  <img src="https://img.shields.io/badge/Version-1.0.0-385C92?style=flat-square" alt="Version 1.0.0">
-  <p><a href="https://github.com/jackson177/FluxDocs/releases/download/v1.0.0/FluxDocs-1.0.0.apk"><img src="https://img.shields.io/badge/Download-Flux%20Docs%201.0.0-385C92?style=for-the-badge&logo=android&logoColor=white" alt="Download Flux Docs signed APK"></a></p>
-  <p><a href="https://github.com/jackson177/FluxDocs/releases/tag/v1.0.0">Release notes and checksum</a> · <a href="https://github.com/jackson177/FluxDocs/actions/runs/53064298421">Build and tests</a></p>
+  <img src="https://img.shields.io/badge/Version-1.0.1-385C92?style=flat-square" alt="Version 1.0.1">
+  <p><a href="https://github.com/jackson177/FluxDocs/releases/download/v1.0.1/FluxDocs-1.0.1.apk"><img src="https://img.shields.io/badge/Download-Flux%20Docs%201.0.1-385C92?style=for-the-badge&logo=android&logoColor=white" alt="Download Flux Docs signed APK"></a></p>
+  <p><a href="https://github.com/jackson177/FluxDocs/releases/tag/v1.0.1">Release notes and checksum</a> · <a href="https://github.com/jackson177/FluxDocs/actions/runs/53066175289">Build and tests</a></p>
 </div>
+
+## What's new in 1.0.1
+
+- Automatically find accessible PDFs and EPUBs on your device, without creating another copy.
+- On first launch, select **Allow access**, then grant Android's all-files access. Flux Docs indexes document names and metadata locally. It opens originals, never deletes them from the device library, and never accesses protected app-private folders.
+- The library refreshes when reopening and supports manual refresh. Hide individual device files safely; restore hidden documents under Preferences.
+- Install over signed 1.0.0: existing library, notes and bookmarks are retained.
 
 ## Features
 
@@ -16,7 +23,7 @@
 - Draw highlights and signatures on PDF pages; export a separate flattened annotated PDF, or preserve and export the original.
 - Search library titles, folders and recognized text, organize with folders and favorites, share copies.
 - Flux navigation: 74 dp app bar (excluding the system navigation inset), 64 × 32 dp sliding pill, 24 dp icons, exact Menu glyphs, dynamic colors, light, dark and OLED.
-- Files stay in private app storage. No account required. Smart scanning uses Google's device-side scanner and may need a one-time module download.
+- Imported documents stay in private app storage; discoverable device documents remain in their original location. No account required. Smart scanning uses Google's device-side scanner and may need a one-time module download.
 
 ## Screenshots
 
@@ -38,6 +45,12 @@ Real Android 15 emulator screenshots using synthetic test documents, including t
   <img src="docs/screenshots/scan-filter.webp" width="30%" alt="scan filter">
   <img src="docs/screenshots/light.webp" width="30%" alt="light">
   <img src="docs/screenshots/oled.webp" width="30%" alt="oled">
+</div>
+
+<div align="center">
+  <img src="docs/screenshots/device-library.webp" width="30%" alt="Automatic device library">
+  <img src="docs/screenshots/device-reader.webp" width="30%" alt="Open device PDF">
+  <img src="docs/screenshots/device-refresh.webp" width="30%" alt="Device document refresh">
 </div>
 
 ## Build
