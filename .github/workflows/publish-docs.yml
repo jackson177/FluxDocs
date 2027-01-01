@@ -1,0 +1,124 @@
+name: Publish Flux Docs 1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-docs.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Confirm artifact source and exact documentation-only changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          source=3980f4578899610af67d12ae88209ccf1873b53b
+          test "$(gh api "repos/$GH_REPO/actions/runs/53064298421" --jq '.head_sha')" = "$source"
+          test "$(gh api "repos/$GH_REPO/actions/runs/53064298421" --jq '.conclusion')" = success
+          test "$(gh api "repos/$GH_REPO/compare/$source...$GITHUB_SHA" --jq '.merge_base_commit.sha')" = "$source"
+          cat > expected-paths.txt <<'PATHS'
+          .github/workflows/publish-docs.yml
+          README.md
+          docs/screenshots/home-empty.webp
+          docs/screenshots/library.webp
+          docs/screenshots/scan.webp
+          docs/screenshots/menu.webp
+          docs/screenshots/highlight.webp
+          docs/screenshots/epub-reader.webp
+          docs/screenshots/scan-filter.webp
+          docs/screenshots/light.webp
+          docs/screenshots/oled.webp
+          PATHS
+          gh api "repos/$GH_REPO/compare/$source...$GITHUB_SHA" --jq '.files[].filename' | sort > actual-paths.txt
+          sort expected-paths.txt | diff -u - actual-paths.txt
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53064298421
+          name: FluxDocs-signed
+          github-token: ${{ github.token }}
+      - name: Verify release identity and launcher
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          apk=FluxDocs-1.0.0.apk
+          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee signer.txt
+          grep -F 'Signer #1 certificate SHA-256 digest: d861f5126dc3319ff62d6c38a5100fe2c6b232297270cadbb01f55f2269101d4' signer.txt
+          "$bt/aapt" dump badging "$apk" > manifest.txt
+          grep -F "package: name='com.flux.docs' versionCode='1' versionName='1.0.0'" manifest.txt
+          if grep -q '^application-debuggable' manifest.txt; then exit 1; fi
+          "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest-tree.txt
+          launcher_id=$(sed -nE 's/.*A: android:icon\([^)]*\)=@(0x[0-9a-fA-F]+).*/\1/p' manifest-tree.txt | awk 'NR == 1 {print}')
+          "$bt/aapt2" dump resources "$apk" > resources.txt
+          awk -v id="$launcher_id" '$1=="resource" {selected=($0 ~ /mipmap\/ic_launcher([[:space:]]|$)/ || (id != "" && $2==id))} selected {print}' resources.txt > launcher-resource.txt
+          mapfile -t icons < <(grep -oE 'res/[^[:space:])]+\.xml' launcher-resource.txt | sort -u)
+          verified=false
+          for icon in "${icons[@]}"; do
+            "$bt/aapt" dump xmltree "$apk" "$icon" > icon.txt
+            if grep -Fq "E: adaptive-icon" icon.txt; then
+              for layer in background foreground monochrome; do grep -F "E: $layer" icon.txt; done
+              verified=true
+            fi
+          done
+          test "$verified" = true
+          sudo chmod 666 /dev/kvm
+      - name: Prepare signed install check
+        run: |
+          cat > signed-test.py <<'PY'
+          import subprocess as sp, time, pathlib, xml.etree.ElementTree as ET
+          def adb(*a):return sp.check_output(["adb",*map(str,a)],timeout=60)
+          def shell(*a):return adb("shell",*a)
+          adb("install","FluxDocs-1.0.0.apk")
+          assert b"versionName=1.0.0" in shell("dumpsys","package","com.flux.docs")
+          shell("am","start","-W","-n","com.flux.docs/.MainActivity")
+          time.sleep(3)
+          shell("uiautomator","dump","/sdcard/ui.xml")
+          root=ET.fromstring(adb("exec-out","cat","/sdcard/ui.xml"))
+          texts=[n.get("text")for n in root.iter()]
+          assert "flux docs" in texts,texts
+          assert all(x in texts for x in ("Home","Library","Scan","Menu")),texts
+          out=pathlib.Path("signed-screens");out.mkdir(exist_ok=True)
+          (out/"home.png").write_bytes(adb("exec-out","screencap","-p"))
+          print("Signed app installs, opens and presents all four Flux tabs.")
+          PY
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: python3 signed-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Signed-install-screens
+          path: signed-screens/
+          if-no-files-found: ignore
+      - name: Publish signed APK and verify public asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          cat > notes.md <<'NOTES'
+          **Flux Docs 1.0.0** — Android 8.0 or newer.
+
+          - Camera document scanner with automatic detection, crop, perspective correction and filters through the Android smart scanner on supported devices.
+          - Native photo import/editor, page reordering, rotation, crop, filters, and multi-page PDF creation.
+          - PDF and text EPUB reader with bookmarks, notes, search, dark reading and zoom.
+          - On-device Latin-script OCR, PDF highlighting and drawn signatures; original and flattened annotated PDF export.
+          - Local document library with favorites, folders, sharing and full Flux dynamic colors.
+
+          The 74 dp dock uses the same geometry and Menu artwork as the other Flux apps. Smart camera detection requires supported Google Play services and may download a scanner module on first use. DRM EPUBs, complex ebook layouts and non-Latin OCR are not supported in this release.
+
+          [Verified build and Android tests](https://github.com/jackson177/FluxDocs/actions/runs/53064298421)
+          NOTES
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+          gh release create v1.0.0 FluxDocs-1.0.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'Flux Docs 1.0.0' --notes-file notes.md
+          gh release download v1.0.0 --pattern '*.apk' --dir verify
+          (cd verify && sha256sum -c ../SHA256SUMS)
