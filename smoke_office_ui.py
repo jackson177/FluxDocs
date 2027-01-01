@@ -180,7 +180,10 @@ try:
 
     open_doc("OfficeSlides")
     # Real presentation add-slide control on the observed mobile layout.
-    if not tap_any(["New slide","Insert slide","Add slide"]):tapxy(830,1536)
+    if not tap_any(["New slide","Insert slide","Add slide"]):
+        # The actual mobile add-slide FAB shifts above Gboard.
+        keyboard=b"mInputShown=true" in shell("dumpsys","input_method")
+        tapxy(830,870 if keyboard else 1536)
     time.sleep(3);shot("slide-inserted")
     slides=close_and_export("OfficeSlides","pptx")
     assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
@@ -206,7 +209,10 @@ try:
 
     open_doc("OfficeSlidesAgain")
     # Real presentation add-slide control on the observed mobile layout.
-    if not tap_any(["New slide","Insert slide","Add slide"]):tapxy(830,1536)
+    if not tap_any(["New slide","Insert slide","Add slide"]):
+        # The actual mobile add-slide FAB shifts above Gboard.
+        keyboard=b"mInputShown=true" in shell("dumpsys","input_method")
+        tapxy(830,870 if keyboard else 1536)
     time.sleep(3);shot("slide-inserted-again")
     slides=close_and_export("OfficeSlidesAgain","pptx")
     assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
