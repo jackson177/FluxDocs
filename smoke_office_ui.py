@@ -86,6 +86,8 @@ def wait_editor(title):
                 time.sleep(8);shot(title+"-view")
                 return
         time.sleep(2)
+    shot(title+"-stalled")
+    (screens/(title+"-activity.txt")).write_bytes(shell("dumpsys","activity","activities"))
     raise AssertionError("Office activity/WebView did not open")
 def open_doc(title):
     start_base();tap("Library");tap("Search documents");shell("input","text",title);shell("input","keyevent",4)
@@ -109,10 +111,20 @@ def close_and_export(title,ext):
     if b"mInputShown=true" in shell("dumpsys","input_method"):
         shell("input","keyevent",4);time.sleep(1)
     if editor_has_focus():
-        tapxy(46,96);time.sleep(3)
+        tapxy(46,96);time.sleep(6)
+        shot(title+"-after-save")
+    # In view mode the same top-left button is the visible back/close arrow.
+    # Let the editor close its native document before returning to the base,
+    # rather than foregrounding Flux Docs over a still-running editor.
     if editor_has_focus():
-        shell("input","keyevent",4);time.sleep(4)
-    start_base();find(title+" (editable copy)",45)
+        tapxy(46,96);time.sleep(5)
+    if editor_has_focus():
+        shell("input","keyevent",4)
+    deadline=time.monotonic()+30
+    while editor_has_focus() and time.monotonic()<deadline:time.sleep(1)
+    assert not editor_has_focus(),"Editor did not close after normal navigation"
+    time.sleep(4)
+    find(title+" (editable copy)",45)
     tap("Save a copy")
     if not tap_any(["Show roots","Open from"],5):
         pass
@@ -196,4 +208,5 @@ try:
 finally:
     shot("final")
     (screens/"crashes.txt").write_bytes(adb("logcat","-b","crash","-d"))
+    (screens/"logcat.txt").write_bytes(adb("logcat","-d","-t","4000"))
     (screens/"ui.txt").write_text(str([(n.get("text"),n.get("content-desc"),n.get("bounds")) for n in nodes()]))
