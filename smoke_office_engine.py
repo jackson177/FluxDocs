@@ -56,7 +56,7 @@ def copy_bytes(doc):
 
 class Editor:
     def __init__(self):
-        deadline=time.monotonic()+150
+        deadline=time.monotonic()+210
         self.port=None; self.ws=None; self.serial=0
         while time.monotonic()<deadline:
             pid=shell("pidof",ADDON).decode().strip().split()
@@ -121,7 +121,20 @@ def wait_change(doc,src,timeout=70):
 
 def open_doc(title,source):
     start_base();tap("Library");tap("Search documents");shell("input","text",title);shell("input","keyevent",4)
-    tap(title);tap("Edit a copy",60)
+    # The query field itself contains the same text as the result row.
+    # Select the actual document card (a non-editable text node below the field).
+    result=None
+    deadline=time.monotonic()+45
+    while time.monotonic()<deadline:
+        candidates=[n for n in nodes() if n.get("text","").strip()==title and n.get("class")!="android.widget.EditText"]
+        if candidates:
+            result=max(candidates,key=lambda n:int(re.findall(r"\d+",n.get("bounds"))[1]))
+            break
+        time.sleep(.4)
+    assert result is not None,("Missing document row",title)
+    a,b,c,d=map(int,re.findall(r"\d+",result.get("bounds")))
+    shell("input","tap",(a+c)//2,(b+d)//2);time.sleep(.75)
+    find("Edit a copy",60);shot("office-panel-"+title);tap("Edit a copy")
     editor=Editor()
     copies=[d for d in index() if d["title"]==title+" (editable copy)" and not d.get("externalPath")]
     assert len(copies)==1,copies

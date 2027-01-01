@@ -28,8 +28,8 @@ internal enum class LibrarySort(val label:String) {
 }
 internal fun matchesDocument(doc:Doc,filter:Int,query:String):Boolean =
     (filter==0||(filter==1&&doc.type=="pdf")||(filter==2&&doc.type=="epub")||(filter==3&&doc.favorite)||(filter==4&&officeType(doc.type))) &&
-    (query.isBlank()||doc.title.contains(query,true)||doc.folder.contains(query,true)||
-        doc.extracted.values.any{it.contains(query,true)})
+    (query.isBlank()||doc.title.contains(query.trim(),true)||doc.folder.contains(query.trim(),true)||
+        doc.extracted.values.any{it.contains(query.trim(),true)})
 internal fun sortDocuments(docs:List<Doc>,sort:LibrarySort,length:(Doc)->Long):List<Doc>{
     val tie=compareBy<Doc>{it.title.lowercase(Locale.ROOT)}.thenBy{it.id}
     return when(sort){
