@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: flux-office-arm64-source
+  cancel-in-progress: true
 jobs:
   native-source:
     runs-on: ubuntu-24.04
@@ -48,6 +51,21 @@ jobs:
         env:
           SOURCE_BUILD_JOBS: '4'
         run: bash office-addon/tools/build_source_engine.sh arm64-v8a "$RUNNER_TEMP/flux-office"
+      # Preserve the completed native engine before any downstream packaging.
+      # On metadata or packaging failure this checkpoint can be recovered
+      # without rebuilding two hours of C++ on a fresh runner.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Office-source-arm64-checkpoint
+          path: |
+            ${{ runner.temp }}/flux-office/engine-arm64-v8a.aar
+            ${{ runner.temp }}/flux-office/engine-arm64-v8a.provenance.txt
+            ${{ runner.temp }}/flux-office/dependency-sha256.txt
+            ${{ runner.temp }}/flux-office/source/engine/download.lst
+            ${{ runner.temp }}/flux-office/source/COPYING
+          if-no-files-found: ignore
+          compression-level: 0
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
