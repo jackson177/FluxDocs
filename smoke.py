@@ -66,10 +66,10 @@ def open_picker(name,photo=False):
         except AssertionError:pass
 try:
     shell("wm","size","900x2000");shell("wm","density","360");shell("cmd","uimode","night","yes")
-    adb("install","FluxDocs-1.0.0-debug.apk")
+    adb("install","FluxDocs-1.0.1-debug.apk")
     make_pdf("FluxSample.pdf");make_epub("FluxBook.epub");make_photo("FluxPhoto.png")
     for n in ("FluxSample.pdf","FluxBook.epub","FluxPhoto.png"):adb("push",n,"/sdcard/Download/"+n)
-    launch();find("flux docs");shot("home-empty")
+    launch();tap("Not now");find("flux docs");shot("home-empty")
     tap("Library");find("Search documents");shot("library-empty")
     tap_tab("Scan");find("Smart scan");shot("scan");tap("Menu");find("Preferences");shot("menu")
     tap("Preferences");tap("Light");shot("light");tap("Dark");shot("dark");tap("OLED");shot("oled");tap("System");tap("Back")
@@ -90,6 +90,28 @@ try:
     assert any(m["kind"]=="note" for m in sample.get("marks",[])),sample
     assert any(m["kind"]=="highlight" for m in sample.get("marks",[])),sample
     assert "Flux document test" in sample.get("extracted",{}).get("0",""),sample
-    print("Document import, PDF and EPUB paging, bookmark/note, scan crop/filter and PDF generation verified.")
+    # Grant the optional, OS-managed permission as a test user would, then verify
+    # automatic discovery at resume with no copies and original files unchanged.
+    make_pdf("DeviceOnly.pdf");make_epub("DeviceBook.epub")
+    shell("mkdir","-p","/sdcard/Documents/FluxTest")
+    adb("push","DeviceOnly.pdf","/sdcard/Documents/FluxTest/DeviceOnly.pdf")
+    adb("push","DeviceBook.epub","/sdcard/Download/DeviceBook.epub")
+    shell("appops","set","--uid","com.flux.docs.preview","MANAGE_EXTERNAL_STORAGE","allow")
+    shell("am","force-stop","com.flux.docs.preview");launch();tap_tab("Library");find("DeviceOnly",45);find("DeviceBook",45);shot("device-library")
+    tap("DeviceOnly");find("PDF page 1",45);tap("Bookmark page");shot("device-reader");tap("Back")
+    index=json.loads(shell("run-as","com.flux.docs.preview","cat","files/documents/index.json"))
+    external=next(d for d in index if d["title"]=="DeviceOnly")
+    assert external["externalPath"].endswith("/Documents/FluxTest/DeviceOnly.pdf"),external
+    assert 0 in external.get("bookmarks",[]),external
+    private=shell("run-as","com.flux.docs.preview","ls","files/documents").decode()
+    assert external["id"]+".pdf" not in private,private
+    assert len([d for d in index if d.get("externalPath")==external["externalPath"]])==1
+    make_pdf("NewDevice.pdf");adb("push","NewDevice.pdf","/sdcard/Documents/FluxTest/NewDevice.pdf")
+    tap("Refresh device library");find("NewDevice",45)
+    index=json.loads(shell("run-as","com.flux.docs.preview","cat","files/documents/index.json"))
+    assert 0 in next(d for d in index if d["title"]=="DeviceOnly").get("bookmarks",[])
+    assert b"%PDF" in adb("exec-out","cat","/sdcard/Documents/FluxTest/DeviceOnly.pdf")
+    shot("device-refresh")
+    print("Document import, PDF and EPUB paging, bookmark/note, scan crop/filter, PDF generation, permission-based device discovery and non-copying refresh verified.")
 finally:
     shot("final");(p/"crashes.txt").write_bytes(adb("logcat","-b","crash","-d"))

@@ -117,7 +117,7 @@ private fun copyText(ctx:Context,text:String){(ctx.getSystemService(Context.CLIP
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             OutlinedButton(add,Modifier.weight(1f),enabled=pages.size<10&&!processing&&!busy){Icon(Icons.Filled.AddAPhoto,null);Spacer(Modifier.width(6.dp));Text("Scan")}
-            OutlinedButton(photos,Modifier.weight(1f),enabled=pages.size<10&&!processing&&!busy){Icon(Icons.Filled.PhotoLibrary,null);Spacer(Modifier.width(6.dp));Text("Photos")}
+            OutlinedButton(photos,Modifier.weight(1f),enabled=pages.size<10&&!processing&&!busy){Text("Photos",maxLines=1)}
             Button({saving=true},Modifier.weight(1f),enabled=!processing&&!busy){Text("Save PDF")}
         }
     }
@@ -243,7 +243,7 @@ private fun description(i:Int)="Scan page ${i+1}"
                 val chapter=chapters[page.coerceIn(0,chapters.lastIndex)]
                 Column(Modifier.fillMaxSize().background(if(night)Color(0xff151619)else c.surfaceContainer).verticalScroll(rememberScrollState()).padding(18.dp)){
                     Text(chapter.title,fontSize=23.sp,fontWeight=FontWeight.ExtraBold,color=if(night)Color.White else c.onSurface)
-                    Spacer(Modifier.height(14.dp));SelectionContainer{Text(chapter.text,fontSize=(18*zoom).sp,lineHeight=(29*zoom).sp,color=if(night)Color(0xffe8e9ed)else c.onSurface)}
+                    Spacer(Modifier.height(14.dp));SelectionContainer{Text(chapter.text.removePrefix(chapter.title).trimStart().ifBlank{chapter.text},fontSize=(18*zoom).sp,lineHeight=(29*zoom).sp,color=if(night)Color(0xffe8e9ed)else c.onSurface)}
                 }
             }else if(load)CircularProgressIndicator()
         }

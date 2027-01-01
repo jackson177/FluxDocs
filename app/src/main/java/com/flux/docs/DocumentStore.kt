@@ -32,7 +32,8 @@ import kotlin.math.*
 @Serializable data class Mark(val page:Int,val kind:String,val points:List<Float>,val note:String="")
 @Serializable data class Doc(val id:String,val title:String,val type:String,val created:Long=System.currentTimeMillis(),
     val favorite:Boolean=false,val position:Int=0,val bookmarks:List<Int> = emptyList(),val marks:List<Mark> = emptyList(),
-    val extracted:Map<Int,String> = emptyMap(),val folder:String="")
+    val extracted:Map<Int,String> = emptyMap(),val folder:String="",
+    val externalPath:String?=null,val externalModified:Long=0L,val externalSize:Long=0L,val available:Boolean=true)
 internal const val MAX_IMPORT=150L*1024*1024
 internal fun InputStream.copyBounded(out:java.io.OutputStream,limit:Long=MAX_IMPORT){
     val bytes=ByteArray(65536);var total=0L
@@ -44,11 +45,33 @@ class DocumentStore(val context:Context){
     private val json=Json{ignoreUnknownKeys=true}
     val prefs=context.getSharedPreferences("settings",Context.MODE_PRIVATE)
     var list by mutableStateOf(runCatching{json.decodeFromString<List<Doc>>(meta.readText())}.getOrDefault(emptyList()));private set
-    fun file(doc:Doc)=File(root,"${doc.id}.${doc.type}")
+    fun file(doc:Doc)=doc.externalPath?.let(::File)?:File(root,"${doc.id}.${doc.type}")
     private fun persist(){val tmp=File(root,"index.tmp");tmp.writeText(json.encodeToString(list));check(tmp.renameTo(meta)){"Couldn't save library"}}
     fun update(doc:Doc){list=list.map{if(it.id==doc.id)doc else it};persist()}
     fun add(doc:Doc){list=listOf(doc)+list;persist()}
-    fun remove(doc:Doc){list=list.filterNot{it.id==doc.id};persist();file(doc).delete()}
+    fun remove(doc:Doc){
+        if(doc.externalPath!=null){
+            val hidden=(prefs.getStringSet("hidden_device_docs",emptySet())?:emptySet()).toMutableSet()
+            hidden.add(doc.externalPath);prefs.edit().putStringSet("hidden_device_docs",hidden).apply()
+            list=list.map{if(it.id==doc.id)it.copy(available=false) else it};persist()
+        }else{list=list.filterNot{it.id==doc.id};persist();file(doc).delete()}
+    }
+    fun restoreHidden(){prefs.edit().remove("hidden_device_docs").apply()}
+    internal fun applyDeviceIndex(found:List<DeviceFile>){
+        val hidden=prefs.getStringSet("hidden_device_docs",emptySet())?:emptySet()
+        val fresh=found.filter{it.path !in hidden}.associateBy{it.path}
+        val existing=list.mapNotNull{d->d.externalPath?.let{it to d}}.toMap()
+        val device=fresh.values.map{f->
+            val old=existing[f.path]
+            if(old!=null&&old.externalModified==f.modified&&old.externalSize==f.size)
+                old.copy(available=true)
+            else Doc(id=deviceId(f.path),title=f.title,type=f.type,created=f.modified.takeIf{it>0}?:System.currentTimeMillis(),
+                favorite=old?.favorite?:false,folder=old?.folder?:f.folder,externalPath=f.path,externalModified=f.modified,externalSize=f.size)
+        }
+        val unavailable=existing.filterKeys{it !in fresh}.values.map{it.copy(available=false)}
+        val merged=(list.filter{it.externalPath==null}+device+unavailable).sortedByDescending{it.created}
+        if(merged!=list){list=merged;persist()}
+    }
     suspend fun import(uri:Uri):Doc=withContext(Dispatchers.IO){
         val cr=context.contentResolver
         val name=cr.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null} ?: "Document"
@@ -76,12 +99,13 @@ class DocumentStore(val context:Context){
             .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Share document"))
     }
     suspend fun export(doc:Doc,uri:Uri,flatten:Boolean)=withContext(Dispatchers.IO){
-        val temp=if(flatten&&doc.type=="pdf"&&doc.marks.any{it.kind!="note"})File(context.cacheDir,"annotated-${doc.id}.pdf")else null
+        val annotate=flatten&&doc.type=="pdf"&&doc.marks.any{it.kind!="note"}
+        val temp=if(annotate||doc.externalPath!=null)File.createTempFile("export-",".${doc.type}",context.cacheDir)else null
         try{
-            if(temp!=null){
+            if(temp!=null&&annotate){
                 val f=file(doc);val count=pdfCount(f)
                 writePdf(temp,(0 until count).asSequence().map{index->renderPdf(f,index,1600).also{drawMarks(it,doc.marks.filter{m->m.page==index})}})
-            }
+            }else if(temp!=null)file(doc).copyTo(temp,overwrite=true)
             context.contentResolver.openOutputStream(uri,"wt")?.use{out->(temp?:file(doc)).inputStream().use{it.copyTo(out)}} ?: error("Couldn't write file")
         }finally{temp?.delete()}
     }
