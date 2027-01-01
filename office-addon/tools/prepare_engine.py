@@ -100,6 +100,10 @@ def main():
     output.mkdir(parents=True)
     shutil.copytree(source/"android/lib/src/main/java",output/"java")
     shutil.copytree(source/"android/lib/src/main/res",output/"res")
+    # Upstream locale files retain this label although default strings omit it.
+    values=output/"res/values"
+    if not any(re.search(r'<string\s+name="saving"(?:\s|>)',p.read_text()) for p in values.glob("*.xml")):
+        (values/"flux_saving.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\\n<resources><string name="saving">Saving…</string></resources>\\n')
     # Given an explicit content URI grant, broad legacy storage permission is unnecessary.
     lo=output/"java/org/libreoffice/androidlib/LOActivity.java"
     text=lo.read_text()
