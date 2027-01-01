@@ -6,11 +6,11 @@
         <activity android:name="org.libreoffice.androidlib.FluxOfficeActivity"
             android:exported="true" android:permission="${callerPermission}"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode"
-            android:documentLaunchMode="intoExisting"/>
+            android:documentLaunchMode="never"/>
         <activity android:name="org.libreoffice.androidlib.LOActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode"
-            android:documentLaunchMode="intoExisting"/>
+            android:documentLaunchMode="never"/>
         <activity android:name="org.libreoffice.androidlib.SlideShowActivity"
             android:exported="false" android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"/>

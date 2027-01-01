@@ -1,5 +1,6 @@
 package com.flux.docs
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
@@ -17,6 +18,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -57,13 +60,13 @@ internal fun officeStatus(context:Context):OfficeAddonStatus{
             OfficeAddonStatus.WRONG_SIGNATURE
         else {
             @Suppress("DEPRECATION") val version=info.versionCode
-            if(version<5 || !runCatching{context.packageManager.getActivityInfo(ComponentName(packageName,"org.libreoffice.androidlib.FluxOfficeActivity"),0)}.isSuccess)
+            if(version<6 || !runCatching{context.packageManager.getActivityInfo(ComponentName(packageName,"org.libreoffice.androidlib.FluxOfficeActivity"),0)}.isSuccess)
                 OfficeAddonStatus.INCOMPATIBLE else OfficeAddonStatus.TRUSTED
         }
     }catch(_:PackageManager.NameNotFoundException){OfficeAddonStatus.NOT_INSTALLED}
 }
 
-internal fun launchOffice(context:Context,store:DocumentStore,doc:Doc){
+internal fun launchOffice(context:Context,store:DocumentStore,doc:Doc,palette:ColorScheme){
     require(officeType(doc.type)&&doc.externalPath==null){"Choose an editable library copy first"}
     check(officeStatus(context)==OfficeAddonStatus.TRUSTED){"Install the matching signed Office add-on first"}
     val file=store.file(doc)
@@ -71,7 +74,21 @@ internal fun launchOffice(context:Context,store:DocumentStore,doc:Doc){
     val uri=FileProvider.getUriForFile(context,context.packageName+".files",file,doc.title+"."+doc.type)
     val intent=Intent(Intent.ACTION_EDIT).setComponent(ComponentName(officeAddonPackage(context),"org.libreoffice.androidlib.FluxOfficeActivity"))
         .setDataAndType(uri,mimeForDoc(doc.type))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    if(context !is Activity)intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    intent.putExtra("fluxTitle",doc.title.take(160))
+    intent.putExtra("fluxDirectEdit",true)
+    intent.putExtra("fluxDark",palette.surface.luminance()<0.5f)
+    intent.putExtra("fluxSurface",palette.surface.toArgb())
+    intent.putExtra("fluxContainer",palette.surfaceContainer.toArgb())
+    intent.putExtra("fluxContainerHigh",palette.surfaceContainerHigh.toArgb())
+    intent.putExtra("fluxOnSurface",palette.onSurface.toArgb())
+    intent.putExtra("fluxOnMuted",palette.onSurfaceVariant.toArgb())
+    intent.putExtra("fluxPrimary",palette.primary.toArgb())
+    intent.putExtra("fluxOnPrimary",palette.onPrimary.toArgb())
+    intent.putExtra("fluxPrimaryContainer",palette.primaryContainer.toArgb())
+    intent.putExtra("fluxOnPrimaryContainer",palette.onPrimaryContainer.toArgb())
+    intent.putExtra("fluxOutline",palette.outlineVariant.toArgb())
     intent.clipData=ClipData.newUri(context.contentResolver,doc.title,uri)
     context.startActivity(intent)
 }
@@ -120,6 +137,7 @@ internal suspend fun editableOfficeCopy(store:DocumentStore,doc:Doc):Doc=withCon
 @Composable internal fun OfficeDocumentPanel(store:DocumentStore,doc:Doc,back:()->Unit,onOpenedCopy:(Doc)->Unit){
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
+    val palette=MaterialTheme.colorScheme
     var addon by remember{mutableStateOf(officeStatus(ctx))}
     var info by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
@@ -161,7 +179,7 @@ internal suspend fun editableOfficeCopy(store:DocumentStore,doc:Doc):Doc=withCon
                                 try{store.add(copy)}catch(e:Exception){store.file(copy).delete();throw e}
                                 onOpenedCopy(copy)
                             }
-                            launchOffice(ctx,store,toEdit)
+                            launchOffice(ctx,store,toEdit,palette)
                         }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Couldn't open Office editor"}finally{busy=false}
                     }
                 },enabled=!busy,modifier=Modifier.fillMaxWidth()){

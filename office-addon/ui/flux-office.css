@@ -1,0 +1,303 @@
+/* Flux Docs mobile chrome — original local styling, not document formatting.
+ * The underlying editor, selection, gestures and UNO controls remain upstream. */
+html[data-flux-office] {
+  --flux-surface: #f8f8fc;
+  --flux-container: #ececf2;
+  --flux-container-high: #e1e2e9;
+  --flux-on-surface: #1b1b1f;
+  --flux-on-muted: #46464f;
+  --flux-primary: #465eab;
+  --flux-on-primary: #ffffff;
+  --flux-primary-container: #dce3ff;
+  --flux-on-primary-container: #14204b;
+  --flux-outline: #c5c6d0;
+  --color-primary: var(--flux-primary);
+  --color-primary-text: var(--flux-on-primary);
+  --color-primary-dark: var(--flux-primary);
+  --color-primary-darker: var(--flux-primary);
+  --color-primary-lighter: var(--flux-primary-container);
+  --border-radius: 14px;
+  --border-radius-large: 26px;
+  --border-radius-pill: 999px;
+}
+html[data-flux-office][data-theme='dark'] {
+  --flux-surface: #1b1b20;
+  --flux-container: #25262d;
+  --flux-container-high: #30313a;
+  --flux-on-surface: #e6e4ed;
+  --flux-on-muted: #c6c5d1;
+  --flux-primary: #b6c5ff;
+  --flux-on-primary: #25345b;
+  --flux-primary-container: #374b82;
+  --flux-on-primary-container: #dce3ff;
+  --flux-outline: #484953;
+}
+/* Apply the palette to chrome, not the page or spreadsheet cells. */
+html[data-flux-office] :is(#toolbar-wrapper, #toolbar-down, #toolbar-search, #spreadsheet-toolbar, #formulabar-row, #mobile-wizard, .ui-overflow-group-popup, .context-menu-list) {
+  --color-main-background: var(--flux-surface);
+  --color-background-lighter: var(--flux-container);
+  --color-background-dark: var(--flux-container-high);
+  --color-background-darker: var(--flux-container-high);
+  --color-main-text: var(--flux-on-surface);
+  --color-text-light: var(--flux-on-muted);
+  --color-border: var(--flux-outline);
+  --color-toolbar-border: var(--flux-outline);
+  --color-border-input: var(--flux-outline);
+  font-family: system-ui, Roboto, sans-serif;
+  color: var(--flux-on-surface);
+}
+html[data-flux-office] #toolbar-wrapper.mobile {
+  background: var(--flux-surface) !important;
+  border: 0 !important;
+}
+html[data-flux-office] #toolbar-wrapper.mobile #toolbar-row {
+  box-sizing: border-box;
+  min-height: 54px;
+  height: 54px !important;
+  padding: 4px 8px;
+  gap: 4px;
+  align-items: center;
+  background: var(--flux-surface) !important;
+}
+html[data-flux-office] #toolbar-wrapper.mobile #toolbar-logo { width:0 !important; }
+html[data-flux-office] .flux-editor-caption {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 14px 2px;
+  min-height: 28px;
+  color: var(--flux-on-surface);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+html[data-flux-office] #toolbar-wrapper.mobile:has(#toolbar-mobile-back.editmode-on) .flux-editor-caption { display:flex; }
+html[data-flux-office] .flux-editor-caption > .flux-doc-name { overflow:hidden; text-overflow:ellipsis; }
+html[data-flux-office] .flux-mode-label {
+  flex:0 0 auto;
+  font-size: 11px; font-weight: 600;
+  border-radius: 99px;
+  padding:4px 9px;
+  background:var(--flux-primary-container);
+  color:var(--flux-on-primary-container);
+}
+html[data-flux-office] #toolbar-mobile-back,
+html[data-flux-office] #toolbar-hamburger {
+  height:44px !important;
+  width:44px !important;
+  min-width:44px;
+  flex:0 0 auto;
+  border-radius: 16px;
+  align-self:center;
+  background:var(--flux-container) !important;
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--flux-on-surface);
+}
+html[data-flux-office] #toolbar-mobile-back.editmode-on {
+  width:72px !important;
+  min-width:72px;
+  background:var(--flux-primary-container) !important;
+  color:var(--flux-on-primary-container);
+  gap:4px;
+}
+html[data-flux-office] #toolbar-mobile-back::before {
+  content:"";
+  display:block; flex:none; width:23px; height:23px;
+  background:currentColor;
+  mask:url("images/lc_closedocmobile.svg") center/contain no-repeat;
+  pointer-events:none;
+}
+html[data-flux-office] #toolbar-mobile-back.editmode-on::before {
+  mask-image:url("images/lc_listitem-selected_mobile.svg");
+}
+html[data-flux-office] #toolbar-mobile-back.editmode-on::after {
+  content:attr(data-flux-label);
+  font-size:12px;
+  font-weight:700;
+  pointer-events:none;
+}
+html[data-flux-office] #toolbar-row:has(#acceptformula:not(.hidden)) > #toolbar-mobile-back {display:none !important;}
+html[data-flux-office] #toolbar-hamburger .main-menu-btn {width:44px;height:44px;display:grid !important;place-items:center;margin:0 !important;}
+html[data-flux-office] #toolbar-hamburger .main-menu-btn-icon,
+html[data-flux-office] #toolbar-hamburger .main-menu-btn-icon::after,
+html[data-flux-office] #toolbar-hamburger .main-menu-btn-icon::before {background:var(--flux-on-surface) !important;}
+html[data-flux-office] #toolbar-up {min-width:0; flex:1 1 auto; align-self:center;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-scroll-wrapper {overflow-x:auto !important;overflow-y:hidden !important;scrollbar-width:none;overscroll-behavior-x:contain;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.ui-scroll-left,.ui-scroll-right) {box-shadow:none !important;}
+/* Only chrome button sizes. Never alter the editor's canvas or tile geometry. */
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) {--btn-size:42px;--btn-padding:9px;--btn-img-size:24px;--btn-img-colorpicker-size:20px;}
+html[data-flux-office] #toolbar-down {
+  background:var(--flux-surface) !important;
+  border-top:0 !important;
+  min-height:50px;
+  padding:4px 5px;
+  box-sizing:border-box;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-toolbar:not(.ui-overflow-group-popup) > div > div {
+  padding-inline:2px;
+  gap:2px;
+  align-items:center;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.unotoolbutton,.menubutton,.ui-pushbutton):not(.hidden):not(.notebookbar) {
+  min-width:42px;
+  min-height:42px;
+  margin:0 1px !important;
+  border-radius:14px;
+  flex-shrink:0;
+  background:var(--flux-container);
+  border-color:transparent;
+  box-sizing:border-box;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.unotoolbutton,.menubutton) button {
+  min-height:40px;
+  min-width:40px;
+  border-radius:14px;
+  border-color:transparent;
+  background:transparent;
+  color:var(--flux-on-surface);
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.unotoolbutton,.menubutton) :is(img,.w2ui-icon) {
+  max-width:24px;
+  max-height:24px;
+  object-fit:contain;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.selected,.checked,[aria-pressed='true'],[aria-checked='true']) {
+  background:var(--flux-primary-container) !important;
+  color:var(--flux-on-primary-container) !important;
+  border-radius:14px;
+  border-color:transparent !important;
+  box-shadow:none !important;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-separator {margin:0 4px !important;opacity:.4;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.selected,.checked) .w2ui-tb-image {filter:none !important;}
+/* Real mobile edit action — extend the actual FAB, not a duplicate action. */
+html[data-flux-office] #mobile-edit-button {
+  background:var(--flux-primary) !important;
+  color:var(--flux-on-primary);
+  border-radius:20px;
+  width:auto; min-width:104px;
+  height:56px;
+  padding:0 16px;
+  gap:8px;
+  transition:transform 120ms cubic-bezier(.2,0,0,1);
+}
+html[data-flux-office] #mobile-edit-button-image {
+  width:24px;height:24px;background:var(--flux-on-primary) !important;
+  mask:url("images/baseline-edit-24px.svg") center/24px no-repeat;
+  transform:none !important;
+}
+html[data-flux-office] #mobile-edit-button::after {content:attr(data-flux-label);font-size:15px;font-weight:700;}
+html[data-flux-office] #mobile-edit-button:active {transform:scale(.96);}
+html[data-flux-office] #mobile-edit-button:active > #mobile-edit-button-image {transform:none;}
+/* Formula field remains upstream editor contenteditable, with more space. */
+html[data-flux-office] #formulabar-row {
+  padding:5px 7px;
+  gap:5px;
+  grid-template-columns:minmax(62px,84px) minmax(0,1fr);
+  background:var(--flux-surface) !important;
+  border-color:transparent;
+  box-sizing:border-box;
+}
+html[data-flux-office] #formulabar,
+html[data-flux-office] #addressInput {min-width:0;}
+html[data-flux-office] #formulabar:not(.expanded) #formulabar-toolbox,
+html[data-flux-office] #formulabar:not(.expanded) > .root-container > .formulabar {grid-template-rows:42px;}
+html[data-flux-office] #addressInput :is(input,button) {
+  min-height:42px;
+  font-size:15px;
+  background:var(--flux-container);
+  color:var(--flux-on-surface);
+  border:0;
+  border-radius:14px;
+}
+html[data-flux-office] #sc_input_window.formulabar {
+  background:var(--flux-container) !important;
+  color:var(--flux-on-surface);
+  border:1px solid transparent;
+  border-radius:14px 2px 2px 14px;
+}
+html[data-flux-office] #sc_input_window.formulabar.focused {border-color:var(--flux-primary) !important;outline:2px solid var(--flux-primary);}
+html[data-flux-office] #sc_input_window :is(.ui-custom-textarea-text-layer,.ui-custom-textarea-cursor-layer,.ui-custom-textarea-handle-layer) {
+  padding:9px 8px;
+  font-size:16px !important;
+  line-height:1.4;
+}
+html[data-flux-office] #expand.formulabar {
+  height:42px !important;
+  min-width:38px;
+  border-radius:2px 14px 14px 2px !important;
+  background:var(--flux-container) !important;
+  border-color:transparent !important;
+}
+html[data-flux-office] #toolbar-up :is(#acceptformula,#cancelformula) {
+  background:var(--flux-primary-container) !important;
+  border-radius:18px;
+}
+html[data-flux-office] #spreadsheet-toolbar {
+  background:var(--flux-surface) !important;
+  min-height:46px;
+  height:46px;
+  border:0;
+  padding:3px 4px;
+  box-sizing:border-box;
+}
+html[data-flux-office] .spreadsheet-tabs-container {height:44px;background:transparent !important;}
+html[data-flux-office] #sheets-buttons-toolbox > div.toolbox {height:40px;}
+html[data-flux-office] .spreadsheet-tab:not(.spreadsheet-tab-colored) {
+  background:var(--flux-container) !important;
+  color:var(--flux-on-surface) !important;
+  border:0;
+  border-radius:16px;
+  min-height:36px;
+  min-width:56px;
+  padding:8px 13px !important;
+  font-size:14px;
+  font-weight:600;
+  margin:2px 2px !important;
+  box-sizing:border-box;
+}
+html[data-flux-office] .spreadsheet-tab.spreadsheet-tab-selected:not(.spreadsheet-tab-colored) {
+  background:var(--flux-primary-container) !important;
+  color:var(--flux-on-primary-container) !important;
+}
+html[data-flux-office] #slide-sorter .preview-img {border-radius:9px;}
+html[data-flux-office] #slide-sorter .preview-frame.selected .preview-img {outline:2px solid var(--flux-primary);outline-offset:2px;}
+html[data-flux-office] #presentation-toolbar {background:var(--flux-container) !important;border-radius:16px;}
+/* Native-looking bottom sheet appearance, preserving all menu actions. */
+html[data-flux-office] #mobile-wizard:not(.menuwizard) {
+  background:var(--flux-surface);
+  border-radius:26px 26px 0 0;
+  box-shadow:0 -4px 14px #0002;
+}
+html[data-flux-office] #mobile-wizard .mobile-wizard-titlebar {
+  background:var(--flux-container) !important;
+  height:52px;
+  font-size:18px;
+  color:var(--flux-on-surface);
+  border:0 !important;
+}
+html[data-flux-office] #mobile-wizard .ui-header.mobile-wizard {
+  box-sizing:border-box;
+  width:calc(100% - 20px);
+  margin:2px 10px;
+  padding:0 12px;
+  border-radius:16px;
+  font-size:15px !important;
+  font-weight:600;
+  border:0;
+  background:var(--flux-container);
+}
+html[data-flux-office] #mobile-wizard .ui-header.mobile-wizard:active {background:var(--flux-primary-container);}
+html[data-flux-office] #mobile-wizard :is(input.ui-edit,input.spinfield,select) {border-radius:14px;font-size:15px;}
+html[data-flux-office] #mobile-wizard .ui-tab.mobile-wizard {border-radius:16px;}
+html[data-flux-office] #mobile-wizard .ui-tab.selected.mobile-wizard {background:var(--flux-primary-container);color:var(--flux-on-primary-container);}
+html[data-flux-office] .context-menu-list {border-radius:22px;overflow:hidden;}
+html[data-flux-office] .ui-overflow-group-popup {border-radius:20px;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) button:active {transform:scale(.95);}
+@media(prefers-reduced-motion:reduce) {html[data-flux-office] #mobile-edit-button {transition:none;}}

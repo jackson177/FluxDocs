@@ -25,6 +25,12 @@ class FluxOfficeActivity: Activity(){
             .setDataAndType(data,intent.type)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         launch.clipData=intent.clipData
+        launch.putExtra("fluxTitle",intent.getStringExtra("fluxTitle")?.take(160))
+        launch.putExtra("fluxDirectEdit",intent.getBooleanExtra("fluxDirectEdit",false))
+        if(intent.hasExtra("fluxDark"))launch.putExtra("fluxDark",intent.getBooleanExtra("fluxDark",false))
+        for(key in listOf("fluxSurface","fluxContainer","fluxContainerHigh","fluxOnSurface","fluxOnMuted","fluxPrimary","fluxOnPrimary","fluxPrimaryContainer","fluxOnPrimaryContainer","fluxOutline")){
+            if(intent.hasExtra(key))launch.putExtra(key,intent.getIntExtra(key,0))
+        }
         startActivity(launch)
         finish()
     }

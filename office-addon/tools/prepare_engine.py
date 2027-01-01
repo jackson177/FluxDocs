@@ -112,6 +112,7 @@ def main():
     text=text.replace(needle,"if ((getIntent().getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission")
     lo.write_text(text)
     extract_safe(apk,output,args.abi)
+    subprocess.run(["python3",str(addon/"tools/apply_flux_ui.py"),str(output)],check=True)
     shutil.copyfile(keep,output/"keepanno-annotations.jar")
     shutil.copyfile(source/"COPYING",output/"assets/upstream-source-license.txt")
     fonts=output/"assets/unpack/etc/fonts/fonts.conf"
