@@ -1,0 +1,7 @@
+<resources>
+    <style name="FluxOfficeTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#385C92</item>
+        <item name="colorSecondary">#A8C9FF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

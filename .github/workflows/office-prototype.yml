@@ -1,0 +1,88 @@
+name: Flux Docs Office prototype
+on:
+  push:
+    branches: [main, office-prototype]
+    paths-ignore: ["README.md", "docs/**", ".github/workflows/publish-docs.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  base-regression:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon --console=plain
+      - run: cp app/build/outputs/apk/debug/app-debug.apk FluxDocs-1.2.0-debug.apk
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-dejavu-core
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: python3 -u smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Prototype-base-screens
+          path: screens/
+  embedded-office:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Prepare exact official engine (x86_64, internal debug)
+        run: python3 office-addon/tools/prepare_engine.py --abi x86_64
+      - name: Build both APKs with matching debug certificate
+        run: gradle -PwithOfficeAddon=true :app:assembleDebug :office-addon:assembleDebug --no-daemon --console=plain
+      - name: Check native engine and offline permission boundary
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          base=app/build/outputs/apk/debug/app-debug.apk
+          addon=office-addon/build/outputs/apk/debug/office-addon-debug.apk
+          "$bt/apksigner" verify --print-certs "$base" > base-cert.txt
+          "$bt/apksigner" verify --print-certs "$addon" > addon-cert.txt
+          diff <(grep 'certificate SHA-256 digest:' base-cert.txt) <(grep 'certificate SHA-256 digest:' addon-cert.txt)
+          "$bt/aapt" dump badging "$base" | grep "package: name='com.flux.docs.preview'"
+          "$bt/aapt" dump badging "$addon" | grep "package: name='com.flux.docs.office.preview'"
+          "$bt/aapt" dump permissions "$addon" > addon-permissions.txt
+          if grep -E 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' addon-permissions.txt; then exit 1; fi
+          unzip -Z1 "$addon" > addon-entries.txt
+          grep -Fx 'lib/x86_64/liblo-native-code.so' addon-entries.txt
+          grep -Fx 'assets/dist/cool.html' addon-entries.txt
+          grep -Fx 'assets/license.html' addon-entries.txt
+          du -h "$base" "$addon"
+      - name: Install Office test libraries
+        run: python3 -m pip install python-docx==1.1.2 openpyxl==3.1.5 python-pptx==1.0.2 websocket-client==1.8.0
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -partition-size 4096
+          script: python3 -u smoke_office_engine.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Prototype-office-test-screens
+          path: office-screens/
+          if-no-files-found: ignore

@@ -37,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
@@ -52,6 +53,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,13 +166,16 @@ private fun segment(i:Int,n:Int):RoundedCornerShape{
             val themed=LocalThemedHeader.current
             val toggle=LocalToggleHeader.current
             val haptic=LocalHapticFeedback.current
-            Box(Modifier.size(38.dp).clip(if(themed)RoundedCornerShape(10.dp)else CircleShape)
-                .background(if(themed)Color.Transparent else Color(0xff263d61))
-                .semantics{contentDescription="Flux Docs icon";stateDescription=if(themed)"Themed" else "Original"}
-                .clickable(role=Role.Button){haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);toggle()},
-                contentAlignment=Alignment.Center){
-                if(themed)Icon(painterResource(R.drawable.docs_mono),null,Modifier.requiredSize(68.dp),tint=c.primary)
-                else Image(painterResource(R.drawable.docs_color),null,Modifier.requiredSize(68.dp))
+            // Flux Notes uses the standalone glyph in a 38 dp slot, not an
+            // adaptive launcher mask. The dedicated vector has its own margins.
+            Box(Modifier.size(38.dp).semantics{
+                    contentDescription="Flux Docs icon";stateDescription=if(themed)"Themed" else "Original"
+                }.clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},
+                    indication=null,role=Role.Button){
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);toggle()
+                },contentAlignment=Alignment.Center){
+                if(themed)Icon(painterResource(R.drawable.docs_header_mono),null,Modifier.size(38.dp),tint=c.primary)
+                else Image(painterResource(R.drawable.docs_header_color),null,Modifier.size(38.dp))
             }
         }else FilledTonalIconButton(back){Icon(Icons.Filled.ChevronLeft,"Back")}
         Text(title,Modifier.weight(1f).padding(horizontal=8.dp),fontSize=25.sp,fontWeight=FontWeight.Black,letterSpacing=(-.6).sp,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -206,6 +213,8 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     var storageGranted by remember{mutableStateOf(canIndexDevice(ctx))}
     var storageBusy by remember{mutableStateOf(false)}
     var storagePrompt by rememberSaveable{mutableStateOf(false)}
+    var officeInfo by remember{mutableStateOf(false)}
+    var officeAddon by remember{mutableStateOf(officeStatus(ctx))}
     var lastStorageScan by remember{mutableLongStateOf(-1L)}
     var storageError by remember{mutableStateOf<String?>(null)}
     var storageJob by remember{mutableStateOf<Job?>(null)}
@@ -243,7 +252,7 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     }
     DisposableEffect(ctx){
         val lifecycle=(ctx as? ComponentActivity)?.lifecycle
-        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME)refreshStorage()}
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME){refreshStorage();officeAddon=officeStatus(ctx)}}
         lifecycle?.addObserver(observer)
         onDispose{lifecycle?.removeObserver(observer)}
     }
@@ -294,7 +303,9 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
         return
     }
     if(activeDoc!=null){
-        Reader(store,activeDoc,{opened=null});return
+        if(officeType(activeDoc.type))OfficeDocumentPanel(store,activeDoc,{opened=null},{opened=it.id})
+        else Reader(store,activeDoc,{opened=null})
+        return
     }
     if(draft){
         ScanEditor(scans,{draft=false}, {startScanner()}, {imagePicker.launch(arrayOf("image/*"))},busy,{name,options->
@@ -317,7 +328,7 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
         }}){pad->
         Column(Modifier.fillMaxSize().padding(pad).padding(horizontal=14.dp)){
             Header(if(settings)"Preferences" else if(tab==0)"flux docs" else tabs[tab],if(settings)({settings=false})else null){
-                if(tab<=1)FilledTonalIconButton({filePicker.launch(arrayOf("application/pdf","application/epub+zip"))}){Icon(Icons.Filled.Add,"Import document")}
+                if(tab<=1)FilledTonalIconButton({filePicker.launch(pickerMime)}){Icon(Icons.Filled.Add,"Import document")}
             }
             if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
             LazyColumn(Modifier.fillMaxSize(),state=scroll,verticalArrangement=Arrangement.spacedBy(3.dp),contentPadding=PaddingValues(bottom=if(tab<=1)100.dp else 18.dp)){
@@ -339,21 +350,21 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
                             }
                         }
                         Spacer(Modifier.height(3.dp))
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)){
-                            HomeAction("Scan", "Camera",Icons.Filled.DocumentScanner,Modifier.weight(1f)){startScanner()}
-                            HomeAction("Import","PDF or EPUB",Icons.Filled.FileOpen,Modifier.weight(1f)){filePicker.launch(arrayOf("application/pdf","application/epub+zip"))}
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                            HomeAction("Scan", "Camera",Icons.Filled.DocumentScanner,Modifier.weight(1f).fillMaxHeight(),true){startScanner()}
+                            HomeAction("Import","PDF · EPUB · Office",Icons.Filled.FileOpen,Modifier.weight(1f).fillMaxHeight(),false){filePicker.launch(pickerMime)}
                         }
                     }
                     item{Spacer(Modifier.height(12.dp));StorageCard(storageGranted,storageBusy,library.count{it.externalPath!=null},storageError,
                         {if(storageGranted)refreshStorage(true)else storagePrompt=true})}
                     item{RowCard(0,1,"PDF toolkit","Merge, split and organize pages",Icons.Filled.Build,{toolkitDoc=null;toolkit=true}){Icon(Icons.Filled.ChevronRight,null)}}
                     item{Row(verticalAlignment=Alignment.CenterVertically){Section("Recent documents");Spacer(Modifier.weight(1f));TextButton({tab=1}){Text("See all")}}}
-                    if(library.isEmpty())item{EmptyCard("Your library is empty","Scan a document or import a PDF or EPUB.")}
+                    if(library.isEmpty())item{EmptyCard("Your library is empty","Scan or import a PDF, EPUB or Office file.")}
                     itemsIndexed(library.take(6),key={_,d->d.id}){i,d->DocRow(i,min(6,library.size),d,store,{opened=d.id},{options=d})}
                 }
                 if(tab==1){
                     item{OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,shape=CircleShape,placeholder={Text("Search documents")},leadingIcon={Icon(Icons.Filled.Search,null)},trailingIcon={if(query.isNotBlank())IconButton({query=""}){Icon(Icons.Filled.Close,"Clear")}})
-                        Spacer(Modifier.height(10.dp));Pills(listOf("All","PDF","EPUB","Starred"),filter){filter=it};Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp));Pills(listOf("All","PDF","EPUB","Starred","Office"),filter){filter=it};Spacer(Modifier.height(8.dp))
                         StorageCard(storageGranted,storageBusy,library.count{it.externalPath!=null},storageError,
                             {if(storageGranted)refreshStorage(true)else storagePrompt=true})
                         Spacer(Modifier.height(8.dp))
@@ -391,10 +402,10 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
                 if(tab==3&&!settings){
                     item{RowCard(0,5,"Preferences","Appearance and dynamic colors",Icons.Filled.Settings,{settings=true}){Icon(Icons.Filled.ChevronRight,null)}}
                     item{RowCard(1,5,"Starred documents","Quickly find favorites",Icons.Filled.Star,{tab=1;filter=3;folderMode=false;folderPath=""}){Icon(Icons.Filled.ChevronRight,null)}}
-                    item{RowCard(2,5,"Import document","Add a PDF or EPUB",Icons.Filled.FileOpen,{filePicker.launch(arrayOf("application/pdf","application/epub+zip"))}){Icon(Icons.Filled.ChevronRight,null)}}
-                    item{RowCard(3,5,"Device library",if(storageGranted)"Refresh documents in shared storage" else "Find PDFs and EPUBs",Icons.Filled.FolderOpen,{if(storageGranted)refreshStorage(true)else storagePrompt=true}){Icon(Icons.Filled.ChevronRight,null)}}
+                    item{RowCard(2,5,"Import document","Add a PDF, EPUB or Office file",Icons.Filled.FileOpen,{filePicker.launch(pickerMime)}){Icon(Icons.Filled.ChevronRight,null)}}
+                    item{RowCard(3,5,"Device library",if(storageGranted)"Refresh documents in shared storage" else "Find PDF, EPUB and Office files",Icons.Filled.FolderOpen,{if(storageGranted)refreshStorage(true)else storagePrompt=true}){Icon(Icons.Filled.ChevronRight,null)}}
                     item{RowCard(4,5,"PDF toolkit","Merge, split, compress, reorder and more",Icons.Filled.Build,{toolkitDoc=null;toolkit=true}){Icon(Icons.Filled.ChevronRight,null)}}
-                    item{Section("About");Surface(shape=RoundedCornerShape(26.dp),color=c.surfaceContainer){Column(Modifier.fillMaxWidth().padding(18.dp)){Text("Flux Docs",fontSize=21.sp,fontWeight=FontWeight.Black);Hint("Version 1.1.1 · Private, on-device documents")}}}
+                    item{Section("About");Surface(shape=RoundedCornerShape(26.dp),color=c.surfaceContainer){Column(Modifier.fillMaxWidth().padding(18.dp)){Text("Flux Docs",fontSize=21.sp,fontWeight=FontWeight.Black);Hint("Version 1.2.0 · Private, on-device documents")}}}
                 }
                 if(tab==3&&settings){
                     item{Section("Appearance")}
@@ -409,6 +420,7 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
                     }
                     item{Section("Device library");StorageCard(storageGranted,storageBusy,library.count{it.externalPath!=null},storageError,{if(storageGranted)refreshStorage(true)else storagePrompt=true})}
                     item{RowCard(0,1,"Restore hidden documents","Show excluded device files again",Icons.Filled.Restore,{store.restoreHidden();refreshStorage(true)})}
+                    item{Section("Office editor");RowCard(0,1,"Optional Office add-on",if(officeAddon==OfficeAddonStatus.TRUSTED)"Installed · offline editing" else "Download full offline Office editor separately",Icons.Filled.Description,{officeAddon=officeStatus(ctx);officeInfo=true}){Icon(Icons.Filled.ChevronRight,null)}}
                     item{Section("Privacy");EmptyCard("Documents stay on your device","Device discovery indexes file names only. Your originals are never copied or deleted by the library.")}
                 }
             }
@@ -426,33 +438,55 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     rename?.let{d->NameDialog("Rename document",d.title,{rename=null}){value->store.update(d.copy(title=value));rename=null}}
     folder?.let{d->NameDialog("Folder name",d.folder,{folder=null},allowEmpty=true){value->store.update(d.copy(folder=value));folder=null}}
     remove?.let{d->FluxDialog(onDismissRequest={remove=null},title={Text(if(d.externalPath!=null)"Hide document?"else"Delete document?")},text={Text(if(d.externalPath!=null)"Hide ${d.title} from the library? The file on your device will not be changed." else "Delete ${d.title} from Flux Docs? The original imported file is not changed.")},confirmButton={Button({store.remove(d);remove=null},colors=ButtonDefaults.buttonColors(containerColor=c.errorContainer,contentColor=c.onErrorContainer)){Text(if(d.externalPath!=null)"Hide"else"Delete")}},dismissButton={TextButton({remove=null}){Text("Cancel")}})}
-    if(storagePrompt)FluxDialog(onDismissRequest={storagePrompt=false},title={Text("Find documents on this device")},text={Text("Allow storage access to automatically discover PDFs and EPUBs in shared storage, including Downloads. Flux Docs indexes their names and opens originals without making another copy. Private app folders are not accessible.")},confirmButton={Button({storagePrompt=false;requestStorage()}){Text("Allow access")}},dismissButton={TextButton({storagePrompt=false}){Text("Not now")}})
+    if(storagePrompt)FluxDialog(onDismissRequest={storagePrompt=false},title={Text("Find documents on this device")},text={Text("Allow storage access to automatically discover PDFs, EPUBs and supported Office documents in shared storage, including Downloads. Flux Docs indexes their names and opens originals without making another copy. Private app folders are not accessible.")},confirmButton={Button({storagePrompt=false;requestStorage()}){Text("Allow access")}},dismissButton={TextButton({storagePrompt=false}){Text("Not now")}})
+    if(officeInfo)OfficeAddonInfo({officeInfo=false},officeAddon)
     error?.let{FluxDialog(onDismissRequest={error=null},title={Text("Couldn't finish")},text={Text(it)},confirmButton={Button({error=null}){Text("OK")}})}
 }
 @Composable private fun ScanFab(compact:Boolean,open:()->Unit){
     val progress by animateFloatAsState(if(compact)0f else 1f,tween(210,easing=FastOutSlowInEasing),label="Scan button width")
-    val extra=122.dp*LocalDensity.current.fontScale.coerceIn(1f,1.8f)
+    val density=LocalDensity.current
+    val measurer=rememberTextMeasurer()
+    val label="Scan document"
+    val style=TextStyle(fontSize=15.sp,fontWeight=FontWeight.ExtraBold,fontFamily=FontFamily.Default)
+    // Use actual font metrics, including OEM fonts and accessibility font scale.
+    val measured=with(density){
+        measurer.measure(AnnotatedString(label),style=style,softWrap=false,maxLines=1).size.width.toDp()
+    }+2.dp
     val shape=RoundedCornerShape(16.dp)
     val haptic=LocalHapticFeedback.current
-    Box(Modifier.width(56.dp+extra).height(56.dp),contentAlignment=Alignment.CenterEnd){
-        Box(Modifier.width(56.dp+extra*progress).fillMaxHeight().shadow(2.dp,shape).clip(shape)
-            .background(c.primary).semantics(mergeDescendants=true){
-                contentDescription="Scan document"
-                stateDescription=if(compact)"Collapsed" else "Expanded"
-            }.clickable(role=Role.Button){haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);open()},
-            contentAlignment=Alignment.CenterStart){
-            Box(Modifier.size(56.dp),contentAlignment=Alignment.Center){
-                Icon(Icons.Filled.DocumentScanner,null,Modifier.size(24.dp),tint=c.onPrimary)
+    BoxWithConstraints(Modifier.height(56.dp),contentAlignment=Alignment.CenterEnd){
+        val labelWidth=measured.coerceAtMost((maxWidth-66.dp).coerceAtLeast(0.dp))
+        val expandedWidth=56.dp+10.dp+labelWidth
+        Box(Modifier.width(expandedWidth).fillMaxHeight(),contentAlignment=Alignment.CenterEnd){
+            Box(Modifier.width(56.dp+(10.dp+labelWidth)*progress).fillMaxHeight()
+                .shadow(2.dp,shape).clip(shape).background(c.primary).semantics(mergeDescendants=true){
+                    contentDescription=label
+                    stateDescription=if(compact)"Collapsed" else "Expanded"
+                }.clickable(role=Role.Button){haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);open()},
+                contentAlignment=Alignment.Center){
+                // Actual measured label width animates within one centered group.
+                // Icon and text have equal left/right insets at rest, without offsets.
+                Row(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.Center){
+                    Icon(Icons.Filled.DocumentScanner,null,Modifier.size(24.dp),tint=c.onPrimary)
+                    Spacer(Modifier.width(10.dp*progress))
+                    if(progress>0f)Box(Modifier.width(labelWidth*progress).clipToBounds(),
+                        contentAlignment=Alignment.CenterStart){
+                        Text(label,Modifier.wrapContentWidth(Alignment.Start,unbounded=true).width(labelWidth)
+                            .graphicsLayer{alpha=((progress-.18f)/.82f).coerceIn(0f,1f)}.clearAndSetSemantics{},
+                            color=c.onPrimary,style=style,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis)
+                    }
+                }
             }
-            if(progress>0f)Text("Scan document",Modifier.offset(x=52.dp).wrapContentWidth(Alignment.Start,unbounded=true)
-                .graphicsLayer{alpha=((progress-.22f)/.78f).coerceIn(0f,1f)}.clearAndSetSemantics{},
-                color=c.onPrimary,fontSize=15.sp,fontWeight=FontWeight.ExtraBold,maxLines=1,softWrap=false)
         }
     }
 }
 
-@Composable private fun HomeAction(title:String,sub:String,icon:ImageVector,modifier:Modifier,click:()->Unit){
-    Surface(onClick=click,modifier=modifier,shape=RoundedCornerShape(topStart=5.dp,topEnd=5.dp,bottomStart=26.dp,bottomEnd=26.dp),color=c.surfaceContainer){
+@Composable private fun HomeAction(title:String,sub:String,icon:ImageVector,modifier:Modifier,leading:Boolean,click:()->Unit){
+    // The outer corners are rounded; the paired lower center corners stay
+    // near-square, following the connected Flux card group.
+    val shape=RoundedCornerShape(topStart=5.dp,topEnd=5.dp,bottomStart=if(leading)26.dp else 5.dp,bottomEnd=if(leading)5.dp else 26.dp)
+    Surface(onClick=click,modifier=modifier,shape=shape,color=c.surfaceContainer){
         Column(Modifier.padding(17.dp)){Icon(icon,null,tint=c.primary,modifier=Modifier.size(29.dp));Spacer(Modifier.height(8.dp));Text(title,fontWeight=FontWeight.ExtraBold,fontSize=20.sp);Hint(sub)}
     }
 }
@@ -483,7 +517,7 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
             Box(Modifier.size(44.dp).background(c.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Filled.FolderOpen,null,tint=c.onSecondaryContainer)}
             Column(Modifier.weight(1f).padding(horizontal=10.dp)){
                 Text(if(granted)"Device library"else"Find device documents",fontWeight=FontWeight.Bold)
-                Hint(error?:if(granted)if(busy)"Searching shared storage…"else "$count on-device documents · tap to refresh" else "Allow access once to find PDFs and EPUBs")
+                Hint(error?:if(granted)if(busy)"Searching shared storage…"else "$count on-device documents · tap to refresh" else "Allow access once to find PDF, EPUB and Office files")
             }
             if(busy)CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
             else Icon(if(granted)Icons.Filled.Refresh else Icons.Filled.ChevronRight,if(granted)"Refresh device library"else"Allow device access")

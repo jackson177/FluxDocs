@@ -5,3 +5,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "FluxDocs"
 include(":app")
+
+if (providers.gradleProperty("withOfficeAddon").orNull == "true") include(":office-addon")

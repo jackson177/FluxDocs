@@ -66,7 +66,7 @@ def open_picker(name,photo=False):
         except AssertionError:pass
 try:
     shell("wm","size","900x2000");shell("wm","density","360");shell("cmd","uimode","night","yes")
-    adb("install","FluxDocs-1.1.1-debug.apk")
+    adb("install","FluxDocs-1.2.0-debug.apk")
     make_pdf("FluxSample.pdf");make_epub("FluxBook.epub");make_photo("FluxPhoto.png")
     for n in ("FluxSample.pdf","FluxBook.epub","FluxPhoto.png"):adb("push",n,"/sdcard/Download/"+n)
     launch();tap("Not now");find("flux docs");shot("home-empty")

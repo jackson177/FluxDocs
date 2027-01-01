@@ -1,1 +1,1 @@
-<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="exports" path="exports/"/><cache-path name="capture" path="capture/"/></paths>
+<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="exports" path="exports/"/><cache-path name="capture" path="capture/"/><files-path name="office_documents" path="documents/"/></paths>

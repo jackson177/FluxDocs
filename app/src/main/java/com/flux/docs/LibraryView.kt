@@ -27,7 +27,7 @@ internal enum class LibrarySort(val label:String) {
     NEWEST("Newest"), OLDEST("Oldest"), NAME_ASC("Name A–Z"), NAME_DESC("Name Z–A"), SIZE("Largest")
 }
 internal fun matchesDocument(doc:Doc,filter:Int,query:String):Boolean =
-    (filter==0||(filter==1&&doc.type=="pdf")||(filter==2&&doc.type=="epub")||(filter==3&&doc.favorite)) &&
+    (filter==0||(filter==1&&doc.type=="pdf")||(filter==2&&doc.type=="epub")||(filter==3&&doc.favorite)||(filter==4&&officeType(doc.type))) &&
     (query.isBlank()||doc.title.contains(query,true)||doc.folder.contains(query,true)||
         doc.extracted.values.any{it.contains(query,true)})
 internal fun sortDocuments(docs:List<Doc>,sort:LibrarySort,length:(Doc)->Long):List<Doc>{
@@ -97,6 +97,6 @@ private val thumbSlots=Semaphore(2)
     val b=thumbnail
     Box(Modifier.width(44.dp).height(58.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center){
         if(b!=null) Image(b.asImageBitmap(),null,Modifier.fillMaxSize().padding(2.dp),contentScale=ContentScale.Fit)
-        else Icon(if(doc.type=="pdf")Icons.Filled.PictureAsPdf else Icons.Filled.MenuBook,null,tint=MaterialTheme.colorScheme.onSecondaryContainer)
+        else Icon(when(doc.type){"pdf"->Icons.Filled.PictureAsPdf;"epub"->Icons.Filled.MenuBook;"xlsx","xls","ods"->Icons.Filled.TableChart;"pptx","ppt","odp"->Icons.Filled.Slideshow;else->Icons.Filled.Description},null,tint=MaterialTheme.colorScheme.onSecondaryContainer)
     }
 }

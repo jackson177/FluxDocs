@@ -11,7 +11,7 @@ def verify_home_polish(h):
         x,y,r,b=bounds(n)
         return r-x,b-y
     def query_prefix(prefix):
-        return [n for n in nodes() if n.get("content-desc","").startswith(prefix)]
+        return [n for n in nodes() if n.get("content-desc","").startswith(prefix) and bounds(n)[2]>bounds(n)[0]]
     # Prior tests have already populated PDFs and EPUBs. The carousel is a real
     # expandable PDF-only collection and both selected and peek cards respond.
     tap_tab("Home")
@@ -28,6 +28,17 @@ def verify_home_polish(h):
     active=find(second_label)
     assert first_label!=second_label
     shot("home-carousel-next")
+    # A tap on a peek card must settle it into the large keyline, not open
+    # an intermediate card or display a stale selection.
+    next_peek=query_prefix("Preview PDF ")
+    assert next_peek,("Missing peek after first swipe",second_label)
+    third_label=next_peek[0].get("content-desc").split(",")[0].replace("Preview PDF ","Open PDF ",1)
+    tap(next_peek[0].get("content-desc").split(",")[0]);third=find(third_label)
+    assert bounds(third)[2]-bounds(third)[0]>bounds(next_peek[0])[2]-bounds(next_peek[0])[0]
+    shot("home-carousel-tap")
+    x,y,r,b=bounds(third)
+    shell("input","swipe",x+28,(y+b)//2,r-20,(y+b)//2,450);time.sleep(1)
+    find(second_label)
     # A click opens the selected actual PDF, not just another mock card.
     tap(second_label);find("PDF page 1",45);tap("Back")
     expanded=fab()
@@ -38,6 +49,20 @@ def verify_home_polish(h):
     assert abs(compact[0]-compact[1])<=3 and 115<=compact[1]<=135,(expanded,compact)
     shot("fab-square")
     shell("input","swipe",430,400,430,1540,600);time.sleep(1)
+    # Verify the measured FAB grows to fit enlarged system text, then restore.
+    old_scale=shell("settings","get","system","font_scale").decode().strip()
+    try:
+        shell("settings","put","system","font_scale","1.35");time.sleep(2)
+        find("Recent PDFs")
+        larger=fab()
+        assert larger[0]>expanded[0] and abs(larger[1]-expanded[1])<=3,(expanded,larger)
+        shot("fab-large-font")
+    finally:
+        if old_scale in ("null",""):shell("settings","delete","system","font_scale")
+        else:shell("settings","put","system","font_scale",old_scale)
+        time.sleep(2)
+    find("Recent PDFs")
+    shot("header-standalone")
     # Click the actual app icon, then ensure the preference is persisted.
     tap("Flux Docs icon");shot("themed-header")
     prefs=shell("run-as","com.flux.docs.preview","cat","shared_prefs/settings.xml").decode()

@@ -8,6 +8,8 @@
   <p><a href="https://github.com/jackson177/FluxDocs/releases/tag/v1.1.1">Release notes and checksum</a> · <a href="https://github.com/jackson177/FluxDocs/actions/runs/53131785815">Build and tests</a></p>
 </div>
 
+> **Development note:** main is prototyping a separately installed offline Office editor add-on for 1.2.0. The signed 1.1.1 release above remains the stable download; the Office prototype is not yet a published release. See [the add-on prototype notes](office-addon/README.md).
+
 ## What's new in 1.1.1
 
 - **Flux home carousel** — recent PDFs appear in the same animated multi-browse carousel as Flux Files; swipe and tap a selected document to open it.

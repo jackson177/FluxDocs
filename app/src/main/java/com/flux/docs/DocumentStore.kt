@@ -78,12 +78,16 @@ class DocumentStore(val context:Context){
         val cr=context.contentResolver
         val name=cr.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null} ?: "Document"
         val mime=cr.getType(uri)
-        val type=when{mime=="application/pdf"||name.endsWith(".pdf",true)->"pdf";mime=="application/epub+zip"||name.endsWith(".epub",true)->"epub";else->error("Choose a PDF or EPUB file")}
+        val type=docExtension(name)?:documentMime.entries.firstOrNull{it.value==mime}?.key?:error("Choose a supported PDF, EPUB or Office document")
         val doc=Doc(UUID.randomUUID().toString(),name.substringBeforeLast(".").ifBlank{"Document"},type)
         val target=file(doc)
         try {
             cr.openInputStream(uri)?.use{input->target.outputStream().use{input.copyBounded(it)}} ?: error("Couldn't open file")
-            if(type=="pdf") pdfCount(target) else require(epubChapters(target).isNotEmpty()){"No readable EPUB chapters"}
+            when(type){
+                "pdf"->pdfCount(target)
+                "epub"->require(epubChapters(target).isNotEmpty()){"No readable EPUB chapters"}
+                else->require(target.length()>0){"Empty Office file"}
+            }
             doc
         }catch(e:Exception){target.delete();throw e}
     }
@@ -97,7 +101,7 @@ class DocumentStore(val context:Context){
         val output=File(dir,"$name.${doc.type}")
         source.copyTo(output,overwrite=true)
         val uri=FileProvider.getUriForFile(context,context.packageName+".files",output)
-        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(if(doc.type=="pdf")"application/pdf" else "application/epub+zip")
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mimeForDoc(doc.type))
             .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Share document"))
     }
     suspend fun export(doc:Doc,uri:Uri,flatten:Boolean)=withContext(Dispatchers.IO){

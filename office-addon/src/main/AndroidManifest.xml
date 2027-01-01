@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The add-on has no INTERNET permission, no all-files permission, and no
+         launcher activity. Flux Docs gives it a specific writable content URI. -->
+    <application android:label="@string/app_name" android:allowBackup="false" android:largeHeap="true"
+        android:supportsRtl="true" android:theme="@style/FluxOfficeTheme">
+        <activity android:name="org.libreoffice.androidlib.FluxOfficeActivity"
+            android:exported="true" android:permission="${callerPermission}"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:documentLaunchMode="intoExisting"/>
+        <activity android:name="org.libreoffice.androidlib.LOActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:documentLaunchMode="intoExisting"/>
+        <activity android:name="org.libreoffice.androidlib.SlideShowActivity"
+            android:exported="false" android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"/>
+        <activity android:name="org.libreoffice.androidapp.SettingsActivity" android:exported="false"/>
+        <provider android:name="org.libreoffice.androidlib.ClipboardFileProvider"
+            android:authorities="${applicationId}.clipboard"
+            android:exported="false" android:grantUriPermissions="true"/>
+        <service android:name="org.libreoffice.androidlib.DocumentCloseService" android:exported="false"/>
+    </application>
+</manifest>

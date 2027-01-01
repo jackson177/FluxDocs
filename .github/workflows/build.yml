@@ -20,11 +20,11 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - run: gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
-      - run: cp app/build/outputs/apk/debug/app-debug.apk FluxDocs-1.1.1-debug.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk FluxDocs-1.2.0-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: FluxDocs
-          path: FluxDocs-1.1.1-debug.apk
+          path: FluxDocs-1.2.0-debug.apk
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-dejavu-core
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2

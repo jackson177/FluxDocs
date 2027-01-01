@@ -16,7 +16,7 @@ import java.util.Locale
 
 internal data class DeviceFile(val path:String,val title:String,val type:String,val folder:String,val modified:Long,val size:Long)
 internal fun deviceId(path:String)="device-"+UUID.nameUUIDFromBytes(path.toByteArray(Charsets.UTF_8))
-internal fun docExtension(name:String):String?=name.substringAfterLast('.', "").lowercase(Locale.ROOT).takeIf{it=="pdf"||it=="epub"}
+internal fun docExtension(name:String):String?=name.substringAfterLast('.', "").lowercase(Locale.ROOT).takeIf{it in documentMime}
 internal fun canIndexDevice(context:Context):Boolean=if(Build.VERSION.SDK_INT>=30)Environment.isExternalStorageManager()
     else ContextCompat.checkSelfPermission(context,Manifest.permission.READ_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED
 
