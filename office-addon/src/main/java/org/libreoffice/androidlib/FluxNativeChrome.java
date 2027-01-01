@@ -225,9 +225,24 @@ final class FluxNativeChrome {
     }
     private void perform(String key){
         if(!nativeActive||!localPage())return;
+        // The native Cell button must return Android input focus to the
+        // WebView before the upstream formula editor focuses its text input.
+        // A JS focus alone cannot open Android IME after a native click.
+        final boolean cellEditor="editcell".equals(key);
+        if(cellEditor){web.setFocusableInTouchMode(true);web.requestFocusFromTouch();web.requestFocus();}
         // Internal keys only; JSONObject.quote prevents string injection.
         String expression="window.FluxNativeChrome && window.FluxNativeChrome.perform("+JSONObject.quote(key)+")";
         web.evaluateJavascript(expression,result->{
+            if(cellEditor&&"true".equals(result)){
+                web.postDelayed(()->{
+                    if(!running||!localPage())return;
+                    web.requestFocus();
+                    android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                    if(imm!=null)imm.showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                    if(android.os.Build.VERSION.SDK_INT>=30&&web.getWindowInsetsController()!=null)
+                        web.getWindowInsetsController().show(android.view.WindowInsets.Type.ime());
+                },150);
+            }
             if(!"true".equals(result)&&!"closeWizard".equals(key))Toast.makeText(activity,"This tool is unavailable in the current selection.",Toast.LENGTH_SHORT).show();
             if(running) {handler.removeCallbacks(tick);handler.postDelayed(tick,120);}
         });

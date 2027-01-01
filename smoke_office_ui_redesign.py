@@ -213,7 +213,12 @@ try:
         tap("Cell",20)
         time.sleep(2);shot("sheet-formula-focus")
         find("Accept",20)
-        time.sleep(.7)
+        # Verify the real software keyboard before entering data; a focused
+        # formula border alone is insufficient after native tool interaction.
+        deadline=time.monotonic()+12
+        while time.monotonic()<deadline and b"mInputShown=true" not in shell("dumpsys","input_method"):time.sleep(.5)
+        shot("sheet-keyboard-ready")
+        assert b"mInputShown=true" in shell("dumpsys","input_method"),"Native Cell action did not open keyboard"
         shell("input","keyevent","KEYCODE_MOVE_END");shell("input","keyevent","KEYCODE_DEL")
         shell("input","text","7");time.sleep(.5)
         if not tap_any(["Accept"],3):
