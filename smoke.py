@@ -15,6 +15,12 @@ def find(label,timeout=30):
     raise AssertionError((label,[(n.get("text"),n.get("content-desc")) for n in ns if n.get("text") or n.get("content-desc")]))
 def tap(label,timeout=30):
     n=find(label,timeout);x,y,a,b=map(int,re.findall(r'\d+',n.get("bounds")));shell("input","tap",(x+a)//2,(y+b)//2);time.sleep(.65)
+def tap_tab(label):
+    # Home also has a Scan action. Select the actual bottom tab.
+    candidates=[n for n in nodes() if label in [n.get("text","").strip(),n.get("content-desc","").strip()]]
+    assert candidates,label
+    n=max(candidates,key=lambda n:int(re.findall(r'\d+',n.get("bounds"))[1]))
+    x,y,a,b=map(int,re.findall(r'\d+',n.get("bounds")));shell("input","tap",(x+a)//2,(y+b)//2);time.sleep(.7)
 def shot(name):(p/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
 def launch():shell("am","start","-W","-n","com.flux.docs.preview/com.flux.docs.MainActivity");time.sleep(1.5)
 def text(s):shell("input","text",s.replace(" ","%s"));time.sleep(.4)
@@ -65,7 +71,7 @@ try:
     for n in ("FluxSample.pdf","FluxBook.epub","FluxPhoto.png"):adb("push",n,"/sdcard/Download/"+n)
     launch();find("flux docs");shot("home-empty")
     tap("Library");find("Search documents");shot("library-empty")
-    tap("Scan");find("Smart scan");shot("scan");tap("Menu");find("Preferences");shot("menu")
+    tap_tab("Scan");find("Smart scan");shot("scan");tap("Menu");find("Preferences");shot("menu")
     tap("Preferences");tap("Light");shot("light");tap("Dark");shot("dark");tap("OLED");shot("oled");tap("System");tap("Back")
     tap("Home");tap("Import document");open_picker("FluxSample.pdf");find("PDF page 1",45);shot("pdf-reader")
     tap("Bookmark page");tap("OCR / Text");find("Extracted text",90);shot("ocr")
@@ -73,10 +79,17 @@ try:
     tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");shot("bookmarks");tap("Close")
     tap("Highlight");shell("input","swipe",180,510,590,510,600);tap("Highlight");shot("highlight")
     tap("Back");tap("Import document");open_picker("FluxBook.epub");find("First chapter",45);shot("epub-reader");tap("Next page");find("Second chapter");tap("Back")
-    tap("Scan");tap("Import photos");open_picker("FluxPhoto.png",True);find("Scan preview",45);shot("scan-preview")
+    tap_tab("Scan");tap("Import photos");open_picker("FluxPhoto.png",True);find("Scan preview",45);shot("scan-preview")
     tap("Auto crop");tap("Apply crop");tap("B&W");shot("scan-filter");tap("Save PDF");tap("Save");find("PDF page 1",45);shot("scanned-pdf");tap("Back")
     tap("Library");shot("library")
     shell("am","force-stop","com.flux.docs.preview");launch();tap("Library");find("FluxSample");find("FluxBook");shot("retained")
+    import json
+    index=json.loads(shell("run-as","com.flux.docs.preview","cat","files/documents/index.json"))
+    sample=next(d for d in index if d["title"]=="FluxSample")
+    assert 0 in sample.get("bookmarks",[]),sample
+    assert any(m["kind"]=="note" for m in sample.get("marks",[])),sample
+    assert any(m["kind"]=="highlight" for m in sample.get("marks",[])),sample
+    assert "Flux document test" in sample.get("extracted",{}).get("0",""),sample
     print("Document import, PDF and EPUB paging, bookmark/note, scan crop/filter and PDF generation verified.")
 finally:
     shot("final");(p/"crashes.txt").write_bytes(adb("logcat","-b","crash","-d"))
