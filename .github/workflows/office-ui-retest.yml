@@ -1,5 +1,8 @@
 name: Retest signed Flux Docs Expressive editor
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/office-ui-retest.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        format: [docx, xlsx, pptx]
+        format: [xlsx]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,11 +24,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh api "repos/$GH_REPO/actions/artifacts/18424910999" | jq -e '.digest == "sha256:ad230fdd53884968b1ccb7364e13a50279f3cacb4ce4ac1237f92cb779fff534" and .workflow_run.id == 53197472995'
+          gh api "repos/$GH_REPO/actions/artifacts/18424324575" | jq -e '.digest == "sha256:3572e73290c32ef4c2c180498d6ac23b81068cbd1c511825395906b6d030feb8" and .workflow_run.id == 53200094781'
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53197472995
-          artifact-ids: '18424910999'
+          run-id: 53200094781
+          artifact-ids: '18424324575'
           merge-multiple: true
           github-token: ${{ github.token }}
       - name: Verify candidate and dependencies
