@@ -1,0 +1,29 @@
+name: Flux Docs ARM64 translated emulator preflight
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/office-arm64-runtime-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: |
+            set -eu
+            echo 'Translated ARM64 smoke-test environment (not a physical ARM64 device)'
+            adb shell getprop ro.product.cpu.abilist | tee abi.txt
+            adb shell getprop ro.dalvik.vm.native.bridge | tee bridge.txt
+            adb shell uname -m
+            adb shell getconf PAGE_SIZE
+            grep -F arm64-v8a abi.txt
+            test -s bridge.txt
+            grep -E 'lib[^ ]+\.so' bridge.txt
