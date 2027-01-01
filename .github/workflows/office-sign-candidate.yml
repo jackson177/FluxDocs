@@ -12,7 +12,7 @@ jobs:
   candidate:
     # The source build never receives signing credentials. Only the exact
     # approved source run and known base artifacts are consumed here.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53206501029 && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53207759416 && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,12 +27,12 @@ jobs:
             gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$sha" --arg name "$name" --arg repo "$GH_REPO" \
               '.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .name == $name and .conclusion == "success"'
           }
-          check_run 53206501029 748ee7f9bae8ae9f3af5ee19a800f0d4cec7bba8 'Flux Docs Office Expressive UI packaging'
+          check_run 53207759416 abbf8fc0fb6969469b36f90e8417cce4ff509ec2 'Flux Docs Office Expressive UI packaging'
           # The exact base and recovery inputs build in parallel. Wait only
           # for the already-pinned base signing job, never a mutable branch.
-          gh api "repos/$GH_REPO/actions/runs/53206500936" | jq -e --arg repo "$GH_REPO" '.head_sha == "748ee7f9bae8ae9f3af5ee19a800f0d4cec7bba8" and .head_branch == "main" and .head_repository.full_name == $repo and .name == "Flux Docs Android"'
+          gh api "repos/$GH_REPO/actions/runs/53207759409" | jq -e --arg repo "$GH_REPO" '.head_sha == "abbf8fc0fb6969469b36f90e8417cce4ff509ec2" and .head_branch == "main" and .head_repository.full_name == $repo and .name == "Flux Docs Android"'
           for attempt in {1..30}; do
-            result=$(gh api "repos/$GH_REPO/actions/jobs/164765324381" --jq '.conclusion // "pending"')
+            result=$(gh api "repos/$GH_REPO/actions/jobs/164769321752" --jq '.conclusion // "pending"')
             if [[ "$result" == success ]]; then break; fi
             if [[ "$result" != pending ]]; then echo "Pinned base signing job failed: $result"; exit 1; fi
             sleep 15
@@ -41,13 +41,13 @@ jobs:
           check_run 53140924122 8d85d143583c2d0060bcfffc5771b81364bd3e18 'Flux Docs Office prototype'
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53206501029
+          run-id: 53207759416
           name: Office-source-arm64-unsigned
           path: native
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53206500936
+          run-id: 53207759409
           name: FluxDocs-signed
           path: base
           github-token: ${{ github.token }}
@@ -297,7 +297,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 748ee7f9bae8ae9f3af5ee19a800f0d4cec7bba8
+          ref: abbf8fc0fb6969469b36f90e8417cce4ff509ec2
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
