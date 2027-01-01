@@ -1,0 +1,76 @@
+name: Flux Docs Office source build
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/office-source-release.yml','office-addon/tools/build_source_engine.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Free runner disk and provision build dependencies
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /usr/local/share/boost /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -a -f
+          sudo apt-get update
+          sudo apt-get install -y build-essential ccache autoconf automake libtool pkg-config gperf bison flex \
+            python3 python3-dev python3-polib python3-lxml libcap-dev libcap2-bin libpam0g-dev libssl-dev libzstd-dev \
+            libpng-dev libcppunit-dev libfontconfig1-dev libfreetype6-dev libxml2-dev libxslt1-dev libx11-dev libxext-dev \
+            libxrender-dev libxrandr-dev libxinerama-dev libice-dev libsm-dev libcurl4-openssl-dev libkrb5-dev \
+            libdbus-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgtk-3-dev libnss3-dev \
+            fontconfig cpio file wget curl git xz-utils patch jq uuid-runtime unzip zip rsync gettext nasm yasm \
+            ant meson ninja-build perl libarchive-zip-perl openjdk-17-jdk-headless
+          df -h
+      - name: Android SDK and NDK
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-35" "platforms;android-37" "build-tools;35.0.0" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Build the unbranded engine from source (ARM64)
+        env:
+          SOURCE_BUILD_JOBS: '4'
+        run: bash office-addon/tools/build_source_engine.sh arm64-v8a "$RUNNER_TEMP/flux-office"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Prepare and build unsigned Flux add-on
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/flux-office"
+          python3 office-addon/tools/prepare_engine.py --abi arm64-v8a --application-id com.flux.docs.office \
+            --built-aar "$work/engine-arm64-v8a.aar" --source "$work/source"
+          gradle -PwithOfficeAddon=true :office-addon:assembleRelease --no-daemon --console=plain
+          mkdir -p source-release
+          cp office-addon/build/outputs/apk/release/office-addon-release-unsigned.apk source-release/
+          cp "$work/"{engine-arm64-v8a.provenance.txt,dependency-sha256.txt,engine-download.lst,upstream-COPYING} source-release/
+          cp office-addon/build/prepared/assets/{license.html,notice.txt,flux-engine-provenance.txt} source-release/
+          sha256sum source-release/office-addon-release-unsigned.apk
+          # A 16 KiB page-size compatible build needs aligned segments for every native library.
+          unzip -q source-release/office-addon-release-unsigned.apk 'lib/arm64-v8a/*' -d "$RUNNER_TEMP/native-verification"
+          python3 - <<'PY'
+          import os, pathlib, subprocess
+          files=list(pathlib.Path(os.environ['RUNNER_TEMP'],'native-verification','lib','arm64-v8a').glob('*.so'))
+          assert files and any(f.name=='liblo-native-code.so' for f in files)
+          for f in files:
+              output=subprocess.check_output(['readelf','-lW',str(f)],text=True)
+              segments=[line.split()[-1] for line in output.splitlines() if line.strip().startswith('LOAD ')]
+              assert segments and all(int(x,16)>=0x4000 for x in segments), (f.name,segments)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Office-source-arm64-unsigned
+          path: source-release/
+          if-no-files-found: error

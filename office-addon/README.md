@@ -40,3 +40,23 @@ For ARM64 prototype preparation use the arm64-v8a argument. Do not treat the
 experimental snapshot or untested editor workflows as Microsoft feature
 parity. This is an Office engine integration experiment, not an official
 Microsoft or Collabora product.
+
+## Source-built production candidate
+
+The dedicated source-build workflow runs the pinned upstream engine build with
+the official Android NDK and the ARM64 distro, then builds the mobile library
+with upstream branding disabled. The translation revision and exact input
+options are recorded along with SHA-256 checksums and upstream source/third-party
+notices. It produces an **unsigned** candidate, not an automatically published APK.
+The separate Flux release signing job must verify source provenance, Android
+16 KiB native library alignment, same signature as Flux Docs, the package and
+permission boundary, and successful on-device edit/export/reopen tests.
+
+    bash office-addon/tools/build_source_engine.sh arm64-v8a /path/to/build
+    python3 office-addon/tools/prepare_engine.py --abi arm64-v8a \
+      --application-id com.flux.docs.office \
+      --built-aar /path/to/build/engine-arm64-v8a.aar \
+      --source /path/to/build/source
+    gradle -PwithOfficeAddon=true :office-addon:assembleRelease
+
+The production Gradle task rejects a snapshot-prepared directory.

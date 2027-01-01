@@ -54,7 +54,7 @@ def extract_safe(apk,generated,abi):
                 continue
             if parts[0]=="assets" and len(parts)>1 and parts[1]!="dexopt":
                 dest=generated.joinpath(*parts)
-            elif len(parts)==3 and parts[:2]==("lib",abi) and name.endswith(".so"):
+            elif len(parts)==3 and parts[0] in ("lib","jni") and parts[1]==abi and name.endswith(".so"):
                 dest=generated/"jni"/abi/parts[2]
             else:continue
             dest.parent.mkdir(parents=True,exist_ok=True)
@@ -69,6 +69,7 @@ def main():
     p.add_argument("--abi",choices=DIGESTS,required=True)
     p.add_argument("--application-id",default="com.flux.docs.office.preview")
     p.add_argument("--apk",type=pathlib.Path)
+    p.add_argument("--built-aar",type=pathlib.Path,help="AAR compiled locally by build_source_engine.sh")
     p.add_argument("--source",type=pathlib.Path)
     p.add_argument("--keepanno",type=pathlib.Path)
     args=p.parse_args()
@@ -76,8 +77,14 @@ def main():
     addon=pathlib.Path(__file__).resolve().parent.parent
     cache=addon/"build/upstream";cache.mkdir(parents=True,exist_ok=True)
     output=addon/"build/prepared"
-    apk=args.apk or cache/f"{PREFIX}-{args.abi}-{SUFFIX}"
-    if args.apk:
+    if args.built_aar and (args.apk or not args.source):
+        raise ValueError("Provide exact source checkout and one locally built AAR")
+    apk=args.built_aar or args.apk or cache/f"{PREFIX}-{args.abi}-{SUFFIX}"
+    if args.built_aar:
+        record=apk.with_suffix(".provenance.txt")
+        if not record.is_file() or record.read_text().splitlines()[:3]!=[REV,args.abi,sha(apk)]:
+            raise RuntimeError("Missing source build provenance / AAR checksum mismatch")
+    elif args.apk:
         if sha(apk)!=DIGESTS[args.abi]:raise RuntimeError("Supplied APK checksum mismatch")
     else:verified_download(BASE+f"{PREFIX}-{args.abi}-{SUFFIX}",apk,DIGESTS[args.abi])
     source=args.source or cache/"source"
@@ -108,7 +115,13 @@ def main():
         text=fonts.read_text()
         text=re.sub(r"/data/data/com\.collabora\.libreoffice(?:\.snapshot)?/",f"/data/data/{args.application_id}/",text)
         fonts.write_text(text)
-    (output/"assets/flux-engine-provenance.txt").write_text(f"Internal prototype using official Collabora snapshot {REV}\nSource: {UPSTREAM}\nArtifact SHA-256: {DIGESTS[args.abi]}\nUpstream MPL and third-party notices included.\n")
-    (output/".prepared").write_text(f"{REV}\n{args.abi}\n{args.application_id}\n")
+    if args.built_aar:
+        provenance="Locally compiled unbranded Office engine\n"+record.read_text()
+        mode="source-built"
+    else:
+        provenance=f"Internal prototype using official Collabora snapshot {REV}\nArtifact SHA-256: {DIGESTS[args.abi]}\n"
+        mode="snapshot-prototype"
+    (output/"assets/flux-engine-provenance.txt").write_text(provenance+f"Source: {UPSTREAM[:-4]}/tree/{REV}\nUpstream MPL and third-party notices included.\n")
+    (output/".prepared").write_text(f"{REV}\n{args.abi}\n{args.application_id}\n{mode}\n")
     print("Prepared actual LibreOffice native engine, matching editor code and assets for",args.abi)
 if __name__=="__main__": main()

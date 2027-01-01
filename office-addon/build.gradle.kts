@@ -10,7 +10,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 5
-        versionName = "1.2.0-prototype"
+        versionName = "1.2.0"
         manifestPlaceholders["callerPermission"] = "com.flux.docs.permission.OFFICE_EDIT"
         resValue("string", "app_name", "Flux Docs Office")
         buildConfigField("String", "GIT_COMMIT", "\"83914ad49fd69f354adfcf0e218f4043d199a7bd\"")
@@ -25,7 +25,7 @@ android {
             manifestPlaceholders["callerPermission"] = "com.flux.docs.preview.permission.OFFICE_EDIT"
         }
         release {
-            // JNI callback names must remain intact. Prototype is never published as a release.
+            // JNI callback names must remain intact.
             isMinifyEnabled = false
         }
     }
@@ -58,6 +58,17 @@ tasks.matching { it.name == "preBuild" }.configureEach {
     doFirst {
         check(layout.buildDirectory.file("prepared/.prepared").get().asFile.isFile) {
             "Prepare verified upstream Office engine first: python3 office-addon/tools/prepare_engine.py --abi x86_64"
+        }
+    }
+}
+
+// Release packaging must never silently reuse an upstream snapshot.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        val prepared = layout.buildDirectory.file("prepared/.prepared").get().asFile
+        check(prepared.isFile && prepared.readLines().getOrNull(3) == "source-built" &&
+            prepared.readLines().getOrNull(2) == "com.flux.docs.office") {
+            "Release requires the locally compiled unbranded source engine and production package ID."
         }
     }
 }
