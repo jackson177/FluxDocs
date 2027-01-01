@@ -114,7 +114,10 @@ def open_doc(title):
     # its real close control before checking document save/export.
     tap("Menu",20);find("File",20);shot(title+"-menu")
     if title=="OfficeWord":
-        tap("Edit",15);time.sleep(1);shot(title+"-submenu")
+        # The real menu accessibility node retains its upstream chevron text.
+        tap("Edit>",15);time.sleep(1);shot(title+"-submenu")
+        submenu=[(n.get("text","")+" "+n.get("content-desc","")).strip().lower() for n in nodes()]
+        assert any(any(label in entry for label in ("cut","copy","paste","select all")) for entry in submenu),submenu
     tap("Close menu",15);find("Done editing",20);shot(title+"-menu-closed")
 def close_and_export(title,ext):
     # The visible top-left checkmark finishes editing and commits changes.
