@@ -1,7 +1,7 @@
 name: Verify and sign Flux Docs 1.2.0 candidate
 on:
   workflow_run:
-    workflows: ['Flux Docs Office checkpoint recovery']
+    workflows: ['Flux Docs Office Expressive UI packaging']
     branches: [main]
     types: [completed]
   workflow_dispatch:
@@ -12,7 +12,7 @@ jobs:
   candidate:
     # The source build never receives signing credentials. Only the exact
     # approved source run and known base artifacts are consumed here.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53177546934 && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53197197536 && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,18 +27,27 @@ jobs:
             gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$sha" --arg name "$name" --arg repo "$GH_REPO" \
               '.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .name == $name and .conclusion == "success"'
           }
-          check_run 53177546934 49ba6dcafc9c127cd5cc08471cc34b7e0e134598 'Flux Docs Office checkpoint recovery'
-          check_run 53139887993 338be2c9a313cd13bd76e5386029ddd7963fc275 'Flux Docs Android'
+          check_run 53197197536 2f0290205abf70055171dfc9d15959371dca3356 'Flux Docs Office Expressive UI packaging'
+          # The exact base and recovery inputs build in parallel. Wait only
+          # for the already-pinned base signing job, never a mutable branch.
+          gh api "repos/$GH_REPO/actions/runs/53197197509" | jq -e --arg repo "$GH_REPO" '.head_sha == "2f0290205abf70055171dfc9d15959371dca3356" and .head_branch == "main" and .head_repository.full_name == $repo and .name == "Flux Docs Android"'
+          for attempt in {1..30}; do
+            result=$(gh api "repos/$GH_REPO/actions/jobs/164735818725" --jq '.conclusion // "pending"')
+            if [[ "$result" == success ]]; then break; fi
+            if [[ "$result" != pending ]]; then echo "Pinned base signing job failed: $result"; exit 1; fi
+            sleep 15
+          done
+          test "$result" = success
           check_run 53140924122 8d85d143583c2d0060bcfffc5771b81364bd3e18 'Flux Docs Office prototype'
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53177546934
+          run-id: 53197197536
           name: Office-source-arm64-unsigned
           path: native
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53139887993
+          run-id: 53197197509
           name: FluxDocs-signed
           path: base
           github-token: ${{ github.token }}
@@ -54,8 +63,10 @@ jobs:
           grep -F 'Translations: 9e1674de372f98b545637c1deb9445cc1f1de8a9' native/engine-arm64-v8a.provenance.txt
           for f in license.html notice.txt flux-engine-provenance.txt upstream-COPYING dependency-sha256.txt engine-download.lst; do test -s "native/$f"; done
           "$bt/aapt" dump badging "$apk" > addon-badging.txt
-          grep -F "package: name='com.flux.docs.office' versionCode='5' versionName='1.2.0'" addon-badging.txt
+          grep -F "package: name='com.flux.docs.office' versionCode='6' versionName='1.2.0'" addon-badging.txt
           grep -F "native-code: 'arm64-v8a'" addon-badging.txt
+          unzip -p "$apk" assets/dist/cool.html | grep -F 'flux-office.css'
+          unzip -p "$apk" assets/dist/cool.html | grep -F 'flux-office.js'
           if grep -E '^application-debuggable|^launchable-activity' addon-badging.txt; then exit 1; fi
           "$bt/aapt" dump permissions "$apk" > addon-permissions.txt
           if grep -E 'android.permission[.](INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_)' addon-permissions.txt; then exit 1; fi
@@ -108,7 +119,7 @@ jobs:
             "$bt/aapt" dump badging "$apk" > manifest.txt
             if grep -q '^application-debuggable' manifest.txt; then exit 1; fi
           done
-          "$bt/aapt" dump badging FluxDocs-1.2.0.apk | grep -F "package: name='com.flux.docs' versionCode='5' versionName='1.2.0'"
+          "$bt/aapt" dump badging FluxDocs-1.2.0.apk | grep -F "package: name='com.flux.docs' versionCode='6' versionName='1.2.0'"
           "$bt/aapt" dump xmltree FluxDocs-1.2.0.apk AndroidManifest.xml > base-manifest.txt
           grep -F 'com.flux.docs.permission.OFFICE_EDIT' base-manifest.txt
           "$bt/zipalign" -c -P 16 4 FluxDocs-Office-1.2.0-arm64-v8a.apk
@@ -128,6 +139,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: FluxDocs-1.2.0-signed-candidate
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53178166048
+          name: FluxDocs-1.2.0-signed-candidate
+          path: previous-candidate
+          github-token: ${{ github.token }}
       - name: Fetch previously published base and verify both files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -135,6 +152,8 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
+          gh api "repos/$GH_REPO/actions/artifacts/18417206331" | jq -e '.digest == "sha256:c5098042f118efd1f2044ccb114a37762c5938a721dccd830875b76ed1d41ca3" and .workflow_run.id == 53178166048'
+          (cd previous-candidate && sha256sum -c SHA256SUMS)
           gh release download v1.1.1 --repo "$GH_REPO" --pattern FluxDocs-1.1.1.apk
           echo 'ae46e1b5de70b579bf58f764695c5ef6c9cf457265279b61e24d3f840b40b6c8  FluxDocs-1.1.1.apk' | sha256sum -c -
           sudo chmod 666 /dev/kvm
@@ -209,6 +228,11 @@ jobs:
                   except AssertionError:pass
           try:
               shell("wm","size","900x2000");shell("wm","density","360");shell("cmd","uimode","night","yes")
+              for retry in range(30):
+                  try:
+                      shell("mkdir","-p","/sdcard/Download");shell("ls","-d","/sdcard/Download");break
+                  except sp.CalledProcessError:time.sleep(2)
+              else:raise AssertionError("Emulator shared storage did not mount")
               make_pdf("UpgradeSample.pdf");make_pdf("UpgradeDevice.pdf")
               adb("push","UpgradeSample.pdf","/sdcard/Download/UpgradeSample.pdf")
               adb("push","UpgradeDevice.pdf","/sdcard/Download/UpgradeDevice.pdf")
@@ -221,7 +245,12 @@ jobs:
               shell("am","force-stop","com.flux.docs");launch();tap_tab("Library");tap("UpgradeDevice");find("PDF page 1",45)
               tap("Bookmark page");tap("Back")
               shell("am","force-stop","com.flux.docs")
+              adb("install","-r","previous-candidate/FluxDocs-1.2.0.apk")
+              adb("install","previous-candidate/FluxDocs-Office-1.2.0-arm64-v8a.apk")
               adb("install","-r","FluxDocs-1.2.0.apk")
+              adb("install","-r","FluxDocs-Office-1.2.0-arm64-v8a.apk")
+              for pkg in ("com.flux.docs","com.flux.docs.office"):
+                  assert b"versionCode=6" in shell("dumpsys","package",pkg)
               assert b"versionName=1.2.0" in shell("dumpsys","package","com.flux.docs")
               launch();tap_tab("Library");tap("UpgradeSample");find("PDF page 1",45)
               tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");find("1 · Keep-me");shot("retained");tap("Close");tap("Back")
@@ -235,6 +264,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
+          target: google_apis
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: python3 signed-test.py
@@ -254,7 +284,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: cecbf1807497c7ce8b3adf57f431ed88f72b7477
+          ref: 2f0290205abf70055171dfc9d15959371dca3356
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -277,7 +307,7 @@ jobs:
             adb shell getprop ro.product.cpu.abilist | grep -F arm64-v8a
             adb shell getprop ro.dalvik.vm.native.bridge | grep -F libndk_translation.so
             adb shell getconf PAGE_SIZE
-            python3 -u smoke_office_ui.py
+            python3 -u smoke_office_ui_redesign.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
