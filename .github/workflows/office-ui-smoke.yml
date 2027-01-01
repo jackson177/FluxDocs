@@ -1,0 +1,40 @@
+name: Flux Docs Office normal UI smoke
+on:
+  push:
+    branches: [main]
+    paths: ['smoke_office_ui.py','.github/workflows/office-ui-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  normal-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - run: python3 office-addon/tools/prepare_engine.py --abi x86_64
+      - run: gradle -PwithOfficeAddon=true :app:assembleDebug :office-addon:assembleDebug --no-daemon --console=plain
+      - run: python3 -m pip install python-docx==1.1.2 openpyxl==3.1.5 python-pptx==1.0.2
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -partition-size 4096
+          script: python3 -u smoke_office_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Office-normal-ui-screens
+          path: office-ui-screens/
