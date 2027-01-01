@@ -92,6 +92,9 @@ cd "$WORK"
   cat "$SRC/engine/autogen.input"
   echo "Mobile configure: --enable-androidapp --disable-branding --with-app-name='Flux Docs Office' --with-app-package-name=com.flux.docs.office --with-vendor='Flux Docs' --with-info-url=https://github.com/jackson177/FluxDocs --with-android-abi=$ABI"
 } > "engine-$ABI.provenance.txt"
-sha256sum "$WORK"/tarballs/* > "$WORK/dependency-sha256.txt"
 cp "$SRC/engine/download.lst" "$WORK/engine-download.lst"
 cp "$SRC/COPYING" "$WORK/upstream-COPYING"
+# The download cache contains directories (cargo, tmp) as well as files.
+# Hash only regular immutable inputs and retain relative, sorted paths.
+(cd "$WORK/tarballs" && find . -type f ! -path "./tmp/*" -print0 | sort -z | xargs -0 -r sha256sum) > "$WORK/dependency-sha256.txt"
+test -s "$WORK/dependency-sha256.txt"
