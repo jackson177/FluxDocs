@@ -12,7 +12,7 @@ jobs:
   candidate:
     # The source build never receives signing credentials. Only the exact
     # approved source run and known base artifacts are consumed here.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53197197536 && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53199904277 && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,12 +27,12 @@ jobs:
             gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$sha" --arg name "$name" --arg repo "$GH_REPO" \
               '.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .name == $name and .conclusion == "success"'
           }
-          check_run 53197197536 2f0290205abf70055171dfc9d15959371dca3356 'Flux Docs Office Expressive UI packaging'
+          check_run 53199904277 f3357eacf8859de72216edd687d60e38b5e766f5 'Flux Docs Office Expressive UI packaging'
           # The exact base and recovery inputs build in parallel. Wait only
           # for the already-pinned base signing job, never a mutable branch.
-          gh api "repos/$GH_REPO/actions/runs/53197197509" | jq -e --arg repo "$GH_REPO" '.head_sha == "2f0290205abf70055171dfc9d15959371dca3356" and .head_branch == "main" and .head_repository.full_name == $repo and .name == "Flux Docs Android"'
+          gh api "repos/$GH_REPO/actions/runs/53199904138" | jq -e --arg repo "$GH_REPO" '.head_sha == "f3357eacf8859de72216edd687d60e38b5e766f5" and .head_branch == "main" and .head_repository.full_name == $repo and .name == "Flux Docs Android"'
           for attempt in {1..30}; do
-            result=$(gh api "repos/$GH_REPO/actions/jobs/164735818725" --jq '.conclusion // "pending"')
+            result=$(gh api "repos/$GH_REPO/actions/jobs/164744420144" --jq '.conclusion // "pending"')
             if [[ "$result" == success ]]; then break; fi
             if [[ "$result" != pending ]]; then echo "Pinned base signing job failed: $result"; exit 1; fi
             sleep 15
@@ -41,13 +41,13 @@ jobs:
           check_run 53140924122 8d85d143583c2d0060bcfffc5771b81364bd3e18 'Flux Docs Office prototype'
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53197197536
+          run-id: 53199904277
           name: Office-source-arm64-unsigned
           path: native
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53197197509
+          run-id: 53199904138
           name: FluxDocs-signed
           path: base
           github-token: ${{ github.token }}
@@ -63,7 +63,7 @@ jobs:
           grep -F 'Translations: 9e1674de372f98b545637c1deb9445cc1f1de8a9' native/engine-arm64-v8a.provenance.txt
           for f in license.html notice.txt flux-engine-provenance.txt upstream-COPYING dependency-sha256.txt engine-download.lst; do test -s "native/$f"; done
           "$bt/aapt" dump badging "$apk" > addon-badging.txt
-          grep -F "package: name='com.flux.docs.office' versionCode='6' versionName='1.2.0'" addon-badging.txt
+          grep -F "package: name='com.flux.docs.office' versionCode='7' versionName='1.2.0'" addon-badging.txt
           grep -F "native-code: 'arm64-v8a'" addon-badging.txt
           unzip -p "$apk" assets/dist/cool.html | grep -F 'flux-office.css'
           unzip -p "$apk" assets/dist/cool.html | grep -F 'flux-office.js'
@@ -119,7 +119,7 @@ jobs:
             "$bt/aapt" dump badging "$apk" > manifest.txt
             if grep -q '^application-debuggable' manifest.txt; then exit 1; fi
           done
-          "$bt/aapt" dump badging FluxDocs-1.2.0.apk | grep -F "package: name='com.flux.docs' versionCode='6' versionName='1.2.0'"
+          "$bt/aapt" dump badging FluxDocs-1.2.0.apk | grep -F "package: name='com.flux.docs' versionCode='7' versionName='1.2.0'"
           "$bt/aapt" dump xmltree FluxDocs-1.2.0.apk AndroidManifest.xml > base-manifest.txt
           grep -F 'com.flux.docs.permission.OFFICE_EDIT' base-manifest.txt
           "$bt/zipalign" -c -P 16 4 FluxDocs-Office-1.2.0-arm64-v8a.apk
@@ -141,7 +141,7 @@ jobs:
           name: FluxDocs-1.2.0-signed-candidate
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53178166048
+          run-id: 53197472995
           name: FluxDocs-1.2.0-signed-candidate
           path: previous-candidate
           github-token: ${{ github.token }}
@@ -152,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
-          gh api "repos/$GH_REPO/actions/artifacts/18417206331" | jq -e '.digest == "sha256:c5098042f118efd1f2044ccb114a37762c5938a721dccd830875b76ed1d41ca3" and .workflow_run.id == 53178166048'
+          gh api "repos/$GH_REPO/actions/artifacts/18424910999" | jq -e '.digest == "sha256:ad230fdd53884968b1ccb7364e13a50279f3cacb4ce4ac1237f92cb779fff534" and .workflow_run.id == 53197472995'
           (cd previous-candidate && sha256sum -c SHA256SUMS)
           gh release download v1.1.1 --repo "$GH_REPO" --pattern FluxDocs-1.1.1.apk
           echo 'ae46e1b5de70b579bf58f764695c5ef6c9cf457265279b61e24d3f840b40b6c8  FluxDocs-1.1.1.apk' | sha256sum -c -
@@ -250,7 +250,7 @@ jobs:
               adb("install","-r","FluxDocs-1.2.0.apk")
               adb("install","-r","FluxDocs-Office-1.2.0-arm64-v8a.apk")
               for pkg in ("com.flux.docs","com.flux.docs.office"):
-                  assert b"versionCode=6" in shell("dumpsys","package",pkg)
+                  assert b"versionCode=7" in shell("dumpsys","package",pkg)
               assert b"versionName=1.2.0" in shell("dumpsys","package","com.flux.docs")
               launch();tap_tab("Library");tap("UpgradeSample");find("PDF page 1",45)
               tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");find("1 · Keep-me");shot("retained");tap("Close");tap("Back")
@@ -280,11 +280,15 @@ jobs:
     # x86_64 native translation bridge, not physical ARM64/16 KiB proof.
     needs: candidate
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [docx, xlsx, pptx]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 2f0290205abf70055171dfc9d15959371dca3356
+          ref: f3357eacf8859de72216edd687d60e38b5e766f5
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -297,6 +301,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           OFFICE_RELEASE: '1'
+          OFFICE_TEST_FORMAT: ${{ matrix.format }}
         with:
           api-level: 35
           target: google_apis
@@ -311,6 +316,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Signed-ARM64-translated-Office-UI
+          name: Signed-ARM64-translated-Office-UI-${{ matrix.format }}
           path: office-ui-screens/
           if-no-files-found: ignore
