@@ -251,7 +251,9 @@ private fun description(i:Int)="Scan page ${i+1}"
             ActionPill("Search",Icons.Filled.Search,{search=true},enabled=count>0)
             ActionPill("OCR / Text",Icons.Filled.TextFields,{extract()},enabled=count>0&&!busy)
             ActionPill("Note",Icons.Filled.NoteAdd,{note=true},enabled=count>0)
-            if(pdf){
+        }
+        if(pdf){
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 ActionPill("Highlight",Icons.Filled.BorderColor,{mode=if(mode=="highlight")""else"highlight"},mode=="highlight")
                 ActionPill("Sign",Icons.Filled.Draw,{mode=if(mode=="sign")""else"sign"},mode=="sign")
                 ActionPill("Undo",Icons.Filled.Undo,{update{d->val last=d.marks.indexOfLast{it.page==page&&it.kind!="note"};d.copy(marks=d.marks.filterIndexed{i,_->i!=last})}},enabled=doc.marks.any{it.page==page&&it.kind!="note"})
