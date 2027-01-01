@@ -38,7 +38,12 @@ jobs:
       - name: Android SDK and NDK
         run: |
           set -euo pipefail
-          sdkmanager --install "platforms;android-35" "platforms;android-37" "build-tools;35.0.0" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+          # sdkmanager is installed in the Android SDK, not necessarily PATH.
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$manager" ]]; then manager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"; fi
+          test -x "$manager"
+          (yes || true) | "$manager" --licenses >/dev/null
+          "$manager" --install "platforms;android-30" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
       - name: Build the unbranded engine from source (ARM64)
         env:
           SOURCE_BUILD_JOBS: '4'

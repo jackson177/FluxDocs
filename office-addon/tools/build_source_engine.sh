@@ -60,6 +60,13 @@ cd "$SRC"
 make -j"$JOBS"
 # Generate the library AAR (avoid official standalone app/launcher resources).
 cd "$SRC/android"
+# Only the intermediate upstream library needs building. The currently
+# available SDK platform is API 36; Flux itself targets API 35. The pinned
+# Java source already compiles against API 35 in the Flux integration.
+# Record this build-only Android SDK change in provenance.
+for module in app lib; do
+  sed -i -e 's/release(37)/release(36)/g' -e 's/targetSdk 37/targetSdk 36/g' "$module/build.gradle"
+done
 ./gradlew --no-daemon :lib:assembleRelease
 AAR="$(find "$SRC/android" -path '*/outputs/aar/lib-release.aar' -print -quit)"
 test -n "$AAR" && test -s "$AAR"
@@ -74,6 +81,7 @@ cd "$WORK"
   echo "Native source: https://github.com/CollaboraOnline/online.mirror/tree/$REV"
   echo "Translations source: https://gerrit.collaboraoffice.com/translations/+/$TRANS"
   echo "Source distribution recipe: office-addon/tools/build_source_engine.sh"
+  echo "Intermediate upstream library Gradle compile/target SDK set to 36; Flux compiles upstream Java at 35."
   cat "$SRC/engine/autogen.input"
   echo "Mobile configure: --enable-androidapp --disable-branding --with-app-name='Flux Docs Office' --with-app-package-name=com.flux.docs.office --with-vendor='Flux Docs' --with-info-url=https://github.com/jackson177/FluxDocs --with-android-abi=$ABI"
 } > "engine-$ABI.provenance.txt"
