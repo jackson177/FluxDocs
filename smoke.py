@@ -10,7 +10,7 @@ def find(label,timeout=30):
     while time.monotonic()<end:
         ns=nodes()
         for n in ns:
-            if label in [n.get("text","").strip(),n.get("content-desc","").strip()]:return n
+            if label in [n.get("text","").strip(),n.get("content-desc","").strip()] or n.get("content-desc","").startswith(label+","):return n
         time.sleep(.4)
     raise AssertionError((label,[(n.get("text"),n.get("content-desc")) for n in ns if n.get("text") or n.get("content-desc")]))
 def tap(label,timeout=30):
@@ -54,13 +54,13 @@ def make_photo(path):
     pathlib.Path(path).write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack("!2I5B",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows)))+chunk(b"IEND",b""))
 def open_picker(name,photo=False):
     # Select from Downloads in the standard Android document provider.
-    try:tap(name,5);return
-    except AssertionError:pass
-    try:tap("Show roots",4)
+    try:tap(name,5)
     except AssertionError:
-        try:tap("Open from",4)
-        except AssertionError:shell("input","tap",45,87)
-    tap("Downloads");tap(name)
+        try:tap("Show roots",4)
+        except AssertionError:
+            try:tap("Open from",4)
+            except AssertionError:shell("input","tap",45,87)
+        tap("Downloads");tap(name)
     if photo:
         try:tap("Open",5)
         except AssertionError:pass
