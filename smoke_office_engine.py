@@ -69,7 +69,7 @@ class Editor:
                     if target:
                         endpoint=target["webSocketDebuggerUrl"]
                         self.ws=websocket.create_connection(endpoint,timeout=30,suppress_origin=True)
-                        if self.evaluate("!!(window.app && app.map && app.map._docLayer && app.map.sendUnoCommand)"):
+                        if self.evaluate("!!(window.app && app.map && app.map._docLayer && app.map._docLoaded && app.map.sendUnoCommand)"):
                             return
                 except (OSError,ValueError,websocket.WebSocketException,sp.SubprocessError):
                     pass
@@ -85,6 +85,30 @@ class Editor:
             if "error" in r or r.get("result",{}).get("exceptionDetails"):
                 raise AssertionError(r)
             return r["result"]["result"].get("value")
+    def enter_edit(self):
+        # Mobile opens writable documents in view mode by design. Click the
+        # actual pencil control rather than modifying editor permissions.
+        deadline=time.monotonic()+45
+        while time.monotonic()<deadline:
+            if self.evaluate("app.map.isEditMode()"):
+                time.sleep(2)
+                return
+            clicked=self.evaluate("""(() => {
+                const b=document.getElementById('mobile-edit-button');
+                if (!b || !b.getClientRects().length ||
+                    getComputedStyle(b).visibility==='hidden') return false;
+                b.click(); return true;
+            })()""")
+            if clicked:
+                time.sleep(3)
+            else:
+                time.sleep(.5)
+        raise AssertionError("Native document did not enter edit mode: "+str(self.evaluate("app.map._permission")))
+    def save(self):
+        # Collabora's toolbar uses this native save protocol, not .uno:Save.
+        assert self.evaluate("app.map.isEditMode()")
+        self.evaluate("app.map.save(false,false); true")
+        time.sleep(2)
     def uno(self,command,args=None):
         self.evaluate("app.map.sendUnoCommand("+json.dumps(command)+(","+json.dumps(args) if args else "")+"); true")
         time.sleep(1)
@@ -140,6 +164,7 @@ def open_doc(title,source):
     assert len(copies)==1,copies
     doc=copies[0]
     assert copy_bytes(doc)==source,"Initial edit copy differs from source"
+    editor.enter_edit()
     return doc,editor
 
 def close_editor(editor):
@@ -172,7 +197,7 @@ try:
     # then the native office save serializes a real DOCX into the granted copy.
     doc,editor=open_doc("OfficeWord",source["OfficeWord.docx"])
     shot("word-native")
-    editor.uno(".uno:SelectAll");editor.uno(".uno:Bold");editor.uno(".uno:Save")
+    editor.uno(".uno:SelectAll");editor.uno(".uno:Bold");editor.save()
     edited=wait_change(doc,source["OfficeWord.docx"])
     pathlib.Path("edited-docx.docx").write_bytes(edited)
     with zipfile.ZipFile("edited-docx.docx") as z:
@@ -184,7 +209,7 @@ try:
     shot("excel-native")
     editor.uno(".uno:GoToCell",{"ToPoint":{"type":"string","value":"A1"}})
     editor.uno(".uno:EnterString",{"StringName":{"type":"string","value":"7"}})
-    editor.uno(".uno:Save");edited=wait_change(doc,source["OfficeSheet.xlsx"])
+    editor.save();edited=wait_change(doc,source["OfficeSheet.xlsx"])
     pathlib.Path("edited-xlsx.xlsx").write_bytes(edited)
     normal=load_workbook("edited-xlsx.xlsx",data_only=False)
     cached=load_workbook("edited-xlsx.xlsx",data_only=True)
@@ -195,7 +220,7 @@ try:
     # Impress: insert a real new slide in the existing deck and serialize PPTX.
     doc,editor=open_doc("OfficeSlides",source["OfficeSlides.pptx"])
     shot("powerpoint-native")
-    editor.uno(".uno:InsertPage");editor.uno(".uno:Save")
+    editor.uno(".uno:InsertPage");editor.save()
     edited=wait_change(doc,source["OfficeSlides.pptx"])
     pathlib.Path("edited-pptx.pptx").write_bytes(edited)
     assert len(Presentation("edited-pptx.pptx").slides)==2
