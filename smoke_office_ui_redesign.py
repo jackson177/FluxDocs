@@ -208,14 +208,18 @@ try:
 
     if kind in ("all","xlsx"):
         open_doc("OfficeSheet")
-        # Opening the spreadsheet editor shows the software keyboard immediately.
-        # The formula field therefore sits at y=940, not the unoccluded y=1605.
-        # Use the selected A1's actual formula input; never tap the keyboard area.
-        tapxy(180,310);time.sleep(1)
-        if b"mInputShown=true" not in shell("dumpsys","input_method"):
-            tapxy(180,310);time.sleep(1)
+        # The v7 signed screenshot shows A1 selected and the keyboard hidden.
+        # Select A1 through the actual grid, dismiss keyboard if opened, then
+        # tap the real visible formula field at its measured non-IME position.
+        tapxy(210,300)
+        if b"mInputShown=true" in shell("dumpsys","input_method"):
+            shell("input","keyevent",4);time.sleep(2)
         shot("sheet-before-formula")
-        if not tap_any(["Formula bar"],5):tapxy(430,895)
+        tapxy(600,1608)
+        time.sleep(2);shot("sheet-formula-focus")
+        # Require true formula editing (the visible Accept action), not a
+        # keyboard opened by a stray grid tap or the Delete Contents wizard.
+        find("Accept",20)
         time.sleep(.7)
         shell("input","keyevent","KEYCODE_MOVE_END");shell("input","keyevent","KEYCODE_DEL")
         shell("input","text","7");time.sleep(.5)
