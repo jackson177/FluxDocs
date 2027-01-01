@@ -51,6 +51,12 @@ cat > autogen.input <<EOF
 --disable-debug
 EOF
 ./autogen.sh
+# The pinned upstream cross-toolset omits pocheck from its default target
+# list, but the localized host build invokes this executable. Build it
+# explicitly on the build machine; do not skip translation validation.
+make -j"$JOBS" cross-toolset
+make -j"$JOBS" -rs gb_Side=build -f Makefile.gbuild Executable_pocheck
+test -x "$SRC/engine/workdir_for_build/LinkTarget/Executable/pocheck"
 make -j"$JOBS"
 cd "$SRC"
 ./autogen.sh
@@ -81,6 +87,7 @@ cd "$WORK"
   echo "Native source: https://github.com/CollaboraOnline/online.mirror/tree/$REV"
   echo "Translations source: https://gerrit.collaboraoffice.com/translations/+/$TRANS"
   echo "Source distribution recipe: office-addon/tools/build_source_engine.sh"
+  echo "Build-only workaround: explicitly build upstream pocheck for the host before compiling localized Android engine; validation remains enabled."
   echo "Intermediate upstream library Gradle compile/target SDK set to 36; Flux compiles upstream Java at 35."
   cat "$SRC/engine/autogen.input"
   echo "Mobile configure: --enable-androidapp --disable-branding --with-app-name='Flux Docs Office' --with-app-package-name=com.flux.docs.office --with-vendor='Flux Docs' --with-info-url=https://github.com/jackson177/FluxDocs --with-android-abi=$ABI"
