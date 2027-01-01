@@ -66,7 +66,7 @@ def open_picker(name,photo=False):
         except AssertionError:pass
 try:
     shell("wm","size","900x2000");shell("wm","density","360");shell("cmd","uimode","night","yes")
-    adb("install","FluxDocs-1.0.1-debug.apk")
+    adb("install","FluxDocs-1.1.0-debug.apk")
     make_pdf("FluxSample.pdf");make_epub("FluxBook.epub");make_photo("FluxPhoto.png")
     for n in ("FluxSample.pdf","FluxBook.epub","FluxPhoto.png"):adb("push",n,"/sdcard/Download/"+n)
     launch();tap("Not now");find("flux docs");shot("home-empty")
@@ -112,6 +112,17 @@ try:
     assert 0 in next(d for d in index if d["title"]=="DeviceOnly").get("bookmarks",[])
     assert b"%PDF" in adb("exec-out","cat","/sdcard/Documents/FluxTest/DeviceOnly.pdf")
     shot("device-refresh")
+    tap("All files");find("Folders");shot("folder-roots")
+    tap("Device storage");tap("Documents");tap("FluxTest");find("DeviceOnly");find("NewDevice");shot("folder-browse")
+    tap("Newest");tap("Name A–Z");find("Name A–Z")
+    tap("Folders")
+    shot("library-sort")
+    from smoke_toolkit import verify_pdf_toolkit
+    verify_pdf_toolkit(tap,tap_tab,find,shell,adb,shot,back,nodes,text)
+    import reader_smoke
+    reader_smoke.run(globals())
+    from smoke_scanner import verify_pro_scanner
+    verify_pro_scanner(tap,tap_tab,find,shell,adb,shot,back,open_picker)
     print("Document import, PDF and EPUB paging, bookmark/note, scan crop/filter, PDF generation, permission-based device discovery and non-copying refresh verified.")
 finally:
     shot("final");(p/"crashes.txt").write_bytes(adb("logcat","-b","crash","-d"))

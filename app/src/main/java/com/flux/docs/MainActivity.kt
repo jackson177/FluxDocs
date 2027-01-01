@@ -168,6 +168,12 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     val ctx=LocalContext.current;val scope=rememberCoroutineScope()
     var tab by rememberSaveable{mutableIntStateOf(0)}
     var query by rememberSaveable{mutableStateOf("")};var filter by rememberSaveable{mutableIntStateOf(0)}
+    var sort by rememberSaveable{mutableStateOf(LibrarySort.NEWEST.name)}
+    var folderMode by rememberSaveable{mutableStateOf(false)}
+    var folderPath by rememberSaveable{mutableStateOf("")}
+    val location=folderPath.split('/').filter{it.isNotBlank()}
+    var toolkit by rememberSaveable{mutableStateOf(false)}
+    var toolkitDoc by rememberSaveable{mutableStateOf<String?>(null)}
     var opened by rememberSaveable{mutableStateOf<String?>(null)}
     var options by remember{mutableStateOf<Doc?>(null)}
     var rename by remember{mutableStateOf<Doc?>(null)}
@@ -221,18 +227,22 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
         onDispose{lifecycle?.removeObserver(observer)}
     }
     LaunchedEffect(tab){if(tab==1&&canIndexDevice(ctx))refreshStorage()}
-    val scans=remember{mutableStateListOf<Bitmap>()}
+    val scans=remember{mutableStateListOf<ScanPage>()}
     var draft by remember{mutableStateOf(false)}
     var captureUri by rememberSaveable{mutableStateOf<String?>(null)}
     fun task(block:suspend ()->Unit){scope.launch{busy=true;try{block()}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Something went wrong"}finally{busy=false}}}
     fun import(uri:Uri){task{val doc=store.import(uri);store.add(doc);opened=doc.id}}
     val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){it?.let(::import)}
     val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
-        if(uris.isNotEmpty())task{val images=withContext(Dispatchers.IO){uris.take((10-scans.size).coerceAtLeast(0)).map{decodePhoto(ctx,it)}};scans.addAll(images);draft=scans.isNotEmpty()}
+        if(uris.isNotEmpty()){
+            val remaining=(10-scans.size).coerceAtLeast(0)
+            if(uris.size>remaining)ctx.toast("Only $remaining pages can be added; ${uris.size-remaining} not added. Save this scan before adding more.")
+            task{val images=withContext(Dispatchers.IO){uris.take(remaining).map{decodePhoto(ctx,it)}};scans.addAll(images.map{ScanPage(it)});draft=scans.isNotEmpty()}
+        }
     }
     val camera=rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()){ok->
         val uri=captureUri?.let(Uri::parse);captureUri=null
-        if(ok&&uri!=null)task{val b=withContext(Dispatchers.IO){decodePhoto(ctx,uri)};if(scans.size<10)scans.add(b);draft=true}
+        if(ok&&uri!=null)task{val b=withContext(Dispatchers.IO){decodePhoto(ctx,uri)};if(scans.size<10)scans.add(ScanPage(b));draft=true}
     }
     fun fallbackCamera(){
         val file=File(ctx.cacheDir,"capture").apply{mkdirs()}.let{File(it,"${UUID.randomUUID()}.jpg")}
@@ -242,7 +252,7 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     val scanner=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
         if(result.resultCode==android.app.Activity.RESULT_OK){
             val pages=GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages.orEmpty()
-            task{val items=withContext(Dispatchers.IO){pages.take((10-scans.size).coerceAtLeast(0)).map{decodePhoto(ctx,it.imageUri)}};scans.addAll(items);draft=scans.isNotEmpty()}
+            task{val items=withContext(Dispatchers.IO){pages.take((10-scans.size).coerceAtLeast(0)).map{decodePhoto(ctx,it.imageUri)}};scans.addAll(items.map{ScanPage(it)});draft=scans.isNotEmpty()}
         }
     }
     fun startScanner(){
@@ -258,21 +268,28 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     LaunchedEffect(incoming){incoming?.let{import(it);consume()}}
     val library=store.list.filter{it.externalPath==null||(storageGranted&&it.available)}
     val activeDoc=library.find{it.id==opened}
+    if(toolkit){
+        PdfToolkit(store,library,library.find{it.id==toolkitDoc},{toolkit=false;toolkitDoc=null},{d->toolkit=false;toolkitDoc=null;opened=d.id})
+        return
+    }
     if(activeDoc!=null){
         Reader(store,activeDoc,{opened=null});return
     }
     if(draft){
-        ScanEditor(scans,{draft=false}, {startScanner()}, {imagePicker.launch(arrayOf("image/*"))},busy,{name->
-            task{val doc=store.scan(scans.toList(),name);store.add(doc);scans.clear();draft=false;opened=doc.id}
+        ScanEditor(scans,{draft=false}, {startScanner()}, {imagePicker.launch(arrayOf("image/*"))},busy,{name,options->
+            task{val doc=store.scan(scans.map{it.current},name,options);store.add(doc);scans.clear();draft=false;opened=doc.id}
         })
         error?.let{AlertDialog(onDismissRequest={error=null},title={Text("Couldn't finish")},text={Text(it)},confirmButton={TextButton({error=null}){Text("OK")}})}
         return
     }
-    BackHandler(tab!=0||settings){if(settings)settings=false else tab=0}
+    BackHandler(tab!=0||settings){if(settings)settings=false else if(tab==1&&folderMode&&location.isNotEmpty())folderPath=location.dropLast(1).joinToString("/") else tab=0}
     val scroll=rememberLazyListState()
-    LaunchedEffect(tab,settings){scroll.scrollToItem(0)}
-    val visible=library.filter{d->(filter==0||(filter==1&&d.type=="pdf")||(filter==2&&d.type=="epub")||(filter==3&&d.favorite))&&
-        (query.isBlank()||d.title.contains(query,true)||d.folder.contains(query,true)||d.extracted.values.any{it.contains(query,true)})}
+    LaunchedEffect(tab,settings,folderPath,folderMode){scroll.scrollToItem(0)}
+    val visible=remember(library,query,filter,sort){
+        sortDocuments(library.filter{matchesDocument(it,filter,query)},LibrarySort.valueOf(sort)){d->if(d.externalPath!=null)d.externalSize else store.file(d).length()}
+    }
+    val folders=remember(visible,folderPath){childFolders(visible,location,::libraryFolder)}
+    val listing=if(folderMode&&query.isBlank())visible.filter{libraryFolder(it)==location} else visible
     Scaffold(containerColor=c.surface,contentColor=c.onSurface,bottomBar={FluxDock(tab){tab=it;settings=false}},
         floatingActionButton={if(tab<=1&&!settings){
             val radius by animateDpAsState(if(scroll.canScrollBackward)28.dp else 18.dp,label="FAB corners")
@@ -303,18 +320,30 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
                     }
                     item{Spacer(Modifier.height(12.dp));StorageCard(storageGranted,storageBusy,library.count{it.externalPath!=null},storageError,
                         {if(storageGranted)refreshStorage(true)else storagePrompt=true})}
+                    item{RowCard(0,1,"PDF toolkit","Merge, split and organize pages",Icons.Filled.Build,{toolkitDoc=null;toolkit=true}){Icon(Icons.Filled.ChevronRight,null)}}
                     item{Row(verticalAlignment=Alignment.CenterVertically){Section("Recent documents");Spacer(Modifier.weight(1f));TextButton({tab=1}){Text("See all")}}}
                     if(library.isEmpty())item{EmptyCard("Your library is empty","Scan a document or import a PDF or EPUB.")}
-                    itemsIndexed(library.take(6),key={_,d->d.id}){i,d->DocRow(i,min(6,library.size),d,{opened=d.id},{options=d})}
+                    itemsIndexed(library.take(6),key={_,d->d.id}){i,d->DocRow(i,min(6,library.size),d,store,{opened=d.id},{options=d})}
                 }
                 if(tab==1){
                     item{OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,shape=CircleShape,placeholder={Text("Search documents")},leadingIcon={Icon(Icons.Filled.Search,null)},trailingIcon={if(query.isNotBlank())IconButton({query=""}){Icon(Icons.Filled.Close,"Clear")}})
                         Spacer(Modifier.height(10.dp));Pills(listOf("All","PDF","EPUB","Starred"),filter){filter=it};Spacer(Modifier.height(8.dp))
                         StorageCard(storageGranted,storageBusy,library.count{it.externalPath!=null},storageError,
                             {if(storageGranted)refreshStorage(true)else storagePrompt=true})
-                        Spacer(Modifier.height(8.dp))}
-                    if(visible.isEmpty())item{EmptyCard("No documents found","Import a document or try another search.")}
-                    itemsIndexed(visible,key={_,d->d.id}){i,d->DocRow(i,visible.size,d,{opened=d.id},{options=d})}
+                        Spacer(Modifier.height(8.dp))
+                        LibraryControls(LibrarySort.valueOf(sort),{sort=it.name},folderMode,{folderMode=it;folderPath=""})
+                    }
+                    if(folderMode&&query.isBlank()){
+                        item{Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            if(location.isNotEmpty())IconButton({folderPath=location.dropLast(1).joinToString("/")}){Icon(Icons.Filled.ArrowBack,"Parent folder")}
+                            Text(if(location.isEmpty())"Folders" else location.joinToString(" / "),fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        }}
+                        itemsIndexed(folders,key={_,f->"folder:"+f.name}){i,f->
+                            RowCard(i,folders.size,f.name,"${f.count} documents",Icons.Filled.Folder,{folderPath=(location+f.name).joinToString("/")}){Icon(Icons.Filled.ChevronRight,null)}
+                        }
+                    }
+                    if(listing.isEmpty()&&(!folderMode||query.isNotBlank()||folders.isEmpty()))item{EmptyCard("No documents found","Import a document or try another search.")}
+                    itemsIndexed(listing,key={_,d->d.id}){i,d->DocRow(i,listing.size,d,store,{opened=d.id},{options=d})}
                 }
                 if(tab==2){
                     item{
@@ -334,11 +363,12 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
                     item{Section("On-device tools");Hint("OCR, filters, perspective crop and PDF export work directly from your scan. Smart scan uses the Android document scanner when available.")}
                 }
                 if(tab==3&&!settings){
-                    item{RowCard(0,4,"Preferences","Appearance and dynamic colors",Icons.Filled.Settings,{settings=true}){Icon(Icons.Filled.ChevronRight,null)}}
-                    item{RowCard(1,4,"Starred documents","Quickly find favorites",Icons.Filled.Star,{tab=1;filter=3}){Icon(Icons.Filled.ChevronRight,null)}}
-                    item{RowCard(2,4,"Import document","Add a PDF or EPUB",Icons.Filled.FileOpen,{filePicker.launch(arrayOf("application/pdf","application/epub+zip"))}){Icon(Icons.Filled.ChevronRight,null)}}
-                    item{RowCard(3,4,"Device library",if(storageGranted)"Refresh documents in shared storage" else "Find PDFs and EPUBs",Icons.Filled.FolderOpen,{if(storageGranted)refreshStorage(true)else storagePrompt=true}){Icon(Icons.Filled.ChevronRight,null)}}
-                    item{Section("About");Surface(shape=RoundedCornerShape(26.dp),color=c.surfaceContainer){Column(Modifier.fillMaxWidth().padding(18.dp)){Text("Flux Docs",fontSize=21.sp,fontWeight=FontWeight.Black);Hint("Version 1.0.1 · Private, on-device documents")}}}
+                    item{RowCard(0,5,"Preferences","Appearance and dynamic colors",Icons.Filled.Settings,{settings=true}){Icon(Icons.Filled.ChevronRight,null)}}
+                    item{RowCard(1,5,"Starred documents","Quickly find favorites",Icons.Filled.Star,{tab=1;filter=3;folderMode=false;folderPath=""}){Icon(Icons.Filled.ChevronRight,null)}}
+                    item{RowCard(2,5,"Import document","Add a PDF or EPUB",Icons.Filled.FileOpen,{filePicker.launch(arrayOf("application/pdf","application/epub+zip"))}){Icon(Icons.Filled.ChevronRight,null)}}
+                    item{RowCard(3,5,"Device library",if(storageGranted)"Refresh documents in shared storage" else "Find PDFs and EPUBs",Icons.Filled.FolderOpen,{if(storageGranted)refreshStorage(true)else storagePrompt=true}){Icon(Icons.Filled.ChevronRight,null)}}
+                    item{RowCard(4,5,"PDF toolkit","Merge, split, compress, reorder and more",Icons.Filled.Build,{toolkitDoc=null;toolkit=true}){Icon(Icons.Filled.ChevronRight,null)}}
+                    item{Section("About");Surface(shape=RoundedCornerShape(26.dp),color=c.surfaceContainer){Column(Modifier.fillMaxWidth().padding(18.dp)){Text("Flux Docs",fontSize=21.sp,fontWeight=FontWeight.Black);Hint("Version 1.1.0 · Private, on-device documents")}}}
                 }
                 if(tab==3&&settings){
                     item{Section("Appearance")}
@@ -354,9 +384,9 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     options?.let{d->ModalBottomSheet(onDismissRequest={options=null}){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
             Section(d.title)
-            val labels=listOf(if(d.favorite)"Remove star" else "Star document",if(d.externalPath!=null)"Rename in library" else "Rename","Move to folder","Share original",if(d.externalPath!=null)"Hide from library" else "Delete")
-            val icons=listOf(Icons.Filled.Star,Icons.Filled.Edit,Icons.Filled.Folder,Icons.Filled.Share,Icons.Filled.Delete)
-            labels.forEachIndexed{i,s->RowCard(i,labels.size,s,icon=icons[i],click={options=null;when(i){0->store.update(d.copy(favorite=!d.favorite));1->rename=d;2->folder=d;3->runCatching{store.share(d)}.onFailure{error=it.message};4->remove=d}})}
+            val labels=listOf(if(d.favorite)"Remove star" else "Star document",if(d.externalPath!=null)"Rename in library" else "Rename",if(d.externalPath!=null)"Set library folder label" else "Move to folder","Share original",if(d.externalPath!=null)"Hide from library" else "Delete") + if(d.type=="pdf")listOf("PDF toolkit")else emptyList()
+            val icons=listOf(Icons.Filled.Star,Icons.Filled.Edit,Icons.Filled.Folder,Icons.Filled.Share,Icons.Filled.Delete)+if(d.type=="pdf")listOf(Icons.Filled.Build)else emptyList()
+            labels.forEachIndexed{i,s->RowCard(i,labels.size,s,icon=icons[i],click={options=null;when(i){0->store.update(d.copy(favorite=!d.favorite));1->rename=d;2->folder=d;3->runCatching{store.share(d)}.onFailure{error=it.message};4->remove=d;5->{toolkitDoc=d.id;toolkit=true}}})}
             Spacer(Modifier.height(24.dp))
         }
     }}
@@ -374,10 +404,17 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
 @Composable private fun EmptyCard(title:String,sub:String){
     Surface(shape=RoundedCornerShape(26.dp),color=c.surfaceContainer){Column(Modifier.fillMaxWidth().padding(20.dp)){Text(title,fontWeight=FontWeight.Bold,fontSize=18.sp);Spacer(Modifier.height(4.dp));Hint(sub)}}
 }
-@Composable private fun DocRow(i:Int,n:Int,d:Doc,open:()->Unit,options:()->Unit){
-    RowCard(i,n,d.title,"${d.type.uppercase()} · ${if(d.externalPath!=null)"Device" else "Imported"} · ${date(d)}"+if(d.folder.isNotBlank())" · ${d.folder}"else "",if(d.type=="pdf")Icons.Filled.PictureAsPdf else Icons.Filled.MenuBook,open){
-        if(d.favorite)Icon(Icons.Filled.Star,null,Modifier.size(18.dp),tint=c.primary)
-        IconButton(options){Icon(Icons.Filled.MoreVert,"Document options")}
+@Composable private fun DocRow(i:Int,n:Int,d:Doc,store:DocumentStore,open:()->Unit,options:()->Unit){
+    Surface(onClick=open,shape=segment(i,n),color=c.surfaceContainer){
+        Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+            DocumentThumbnail(store,d)
+            Column(Modifier.weight(1f).padding(horizontal=10.dp)){
+                Text(d.title,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                Hint("${d.type.uppercase()} · ${if(d.externalPath!=null)"Device" else "Imported"} · ${date(d)}"+if(d.folder.isNotBlank())" · ${d.folder}"else "")
+            }
+            if(d.favorite)Icon(Icons.Filled.Star,null,Modifier.size(18.dp),tint=c.primary)
+            IconButton(options){Icon(Icons.Filled.MoreVert,"Document options")}
+        }
     }
 }
 @Composable fun NameDialog(title:String,initial:String,cancel:()->Unit,allowEmpty:Boolean=false,done:(String)->Unit){

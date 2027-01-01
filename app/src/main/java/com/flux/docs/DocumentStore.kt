@@ -11,11 +11,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.compose.runtime.*
 import androidx.core.content.FileProvider
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -48,7 +44,13 @@ class DocumentStore(val context:Context){
     fun file(doc:Doc)=doc.externalPath?.let(::File)?:File(root,"${doc.id}.${doc.type}")
     private fun persist(){val tmp=File(root,"index.tmp");tmp.writeText(json.encodeToString(list));check(tmp.renameTo(meta)){"Couldn't save library"}}
     fun update(doc:Doc){list=list.map{if(it.id==doc.id)doc else it};persist()}
-    fun add(doc:Doc){list=listOf(doc)+list;persist()}
+    fun add(doc:Doc)=addAll(listOf(doc))
+    fun addAll(docs:List<Doc>){
+        val previous=list
+        require(docs.map{it.id}.distinct().size==docs.size && docs.none{d->previous.any{it.id==d.id}}){"Duplicate library entry"}
+        list=docs+previous
+        try{persist()}catch(e:Exception){list=previous;throw e}
+    }
     fun remove(doc:Doc){
         if(doc.externalPath!=null){
             val hidden=(prefs.getStringSet("hidden_device_docs",emptySet())?:emptySet()).toMutableSet()
@@ -85,9 +87,9 @@ class DocumentStore(val context:Context){
             doc
         }catch(e:Exception){target.delete();throw e}
     }
-    suspend fun scan(pages:List<Bitmap>,name:String):Doc=withContext(Dispatchers.IO){
+    suspend fun scan(pages:List<Bitmap>,name:String,options:ScanOptions):Doc=withContext(Dispatchers.IO){
         require(pages.isNotEmpty());val doc=Doc(UUID.randomUUID().toString(),name.trim().ifBlank{"Scan"}, "pdf")
-        try{writePdf(file(doc),pages.asSequence());doc}catch(e:Exception){file(doc).delete();throw e}
+        try{val texts=writeScanPdf(context,file(doc),pages,options);doc.copy(extracted=texts)}catch(e:Exception){file(doc).delete();throw e}
     }
     fun share(doc:Doc,source:File=file(doc)){
         val dir=File(context.cacheDir,"exports").apply{mkdirs()}
@@ -103,8 +105,7 @@ class DocumentStore(val context:Context){
         val temp=if(annotate||doc.externalPath!=null)File.createTempFile("export-",".${doc.type}",context.cacheDir)else null
         try{
             if(temp!=null&&annotate){
-                val f=file(doc);val count=pdfCount(f)
-                writePdf(temp,(0 until count).asSequence().map{index->renderPdf(f,index,1600).also{drawMarks(it,doc.marks.filter{m->m.page==index})}})
+                writeVectorAnnotatedPdf(context,file(doc),temp,doc.marks)
             }else if(temp!=null)file(doc).copyTo(temp,overwrite=true)
             context.contentResolver.openOutputStream(uri,"wt")?.use{out->(temp?:file(doc)).inputStream().use{it.copyTo(out)}} ?: error("Couldn't write file")
         }finally{temp?.delete()}
@@ -178,13 +179,18 @@ internal fun autoQuad(b:Bitmap):List<Float>{
     if(n<1000||n>15000||abs(corners[0]-corners[2])<.2f||abs(corners[1]-corners[7])<.2f)return listOf(0f,0f,1f,0f,1f,1f,0f,1f)
     return corners.toList()
 }
-internal suspend fun recognize(bitmap:Bitmap):String {
-    val client=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    return try{client.process(InputImage.fromBitmap(bitmap,0)).await().text}finally{client.close()}
-}
-internal suspend fun extractPage(file:File,index:Int):String=withContext(Dispatchers.IO){
+internal suspend fun extractPage(context:Context,file:File,index:Int):String=withContext(Dispatchers.IO){
     val embedded=if(Build.VERSION.SDK_INT>=35)runCatching{withPdf(file){r->r.openPage(index).use{p->p.textContents.joinToString("\n"){it.text}}}}.getOrDefault("")else ""
-    if(embedded.isNotBlank())embedded else recognize(renderPdf(file,index,1800))
+    if(embedded.isNotBlank())embedded else {
+        val vectorText=runCatching{
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context.applicationContext)
+            com.tom_roush.pdfbox.pdmodel.PDDocument.load(file,
+                com.tom_roush.pdfbox.io.MemoryUsageSetting.setupMixed(16L*1024*1024).setTempDir(context.cacheDir)).use { pdf ->
+                com.tom_roush.pdfbox.text.PDFTextStripper().apply{startPage=index+1;endPage=index+1}.getText(pdf).trim()
+            }
+        }.getOrDefault("")
+        if(vectorText.isNotBlank())vectorText else recognizeScan(context,renderPdf(file,index,1800))
+    }
 }
 internal fun drawMarks(bitmap:Bitmap,marks:List<Mark>){
     val canvas=Canvas(bitmap);for(m in marks){if(m.points.size<4)continue
