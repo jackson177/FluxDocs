@@ -1,0 +1,148 @@
+name: Recheck existing signed Flux Docs upgrade
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/office-signed-upgrade-recheck.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  signed-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53178166048
+          artifact-ids: 18417206331
+          github-token: ${{ github.token }}
+      - name: Verify exact candidate artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/18417206331" | jq -e '.name == "FluxDocs-1.2.0-signed-candidate" and .digest == "sha256:c5098042f118efd1f2044ccb114a37762c5938a721dccd830875b76ed1d41ca3" and .workflow_run.id == 53178166048 and .workflow_run.head_sha == "b9092364e2cead905e6d48ecd1fa8360f9290603"'
+      - name: Fetch previously published base and verify both files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          gh release download v1.1.1 --repo "$GH_REPO" --pattern FluxDocs-1.1.1.apk
+          echo 'ae46e1b5de70b579bf58f764695c5ef6c9cf457265279b61e24d3f840b40b6c8  FluxDocs-1.1.1.apk' | sha256sum -c -
+          sudo chmod 666 /dev/kvm
+      - name: Prepare populated signed upgrade check
+        run: |
+          cat > signed-test.py <<'PY'
+          import os, pathlib, subprocess as sp, xml.etree.ElementTree as ET, re, time, zipfile, zlib, struct
+          p=pathlib.Path("signed-screens");p.mkdir(exist_ok=True)
+          def adb(*a):return sp.check_output(["adb",*map(str,a)],timeout=60)
+          def shell(*a):return adb("shell",*a)
+          def nodes():
+              shell("uiautomator","dump","/sdcard/ui.xml")
+              return list(ET.fromstring(adb("exec-out","cat","/sdcard/ui.xml")).iter())
+          def find(label,timeout=30):
+              end=time.monotonic()+timeout;ns=[]
+              while time.monotonic()<end:
+                  ns=nodes()
+                  for n in ns:
+                      if label in [n.get("text","").strip(),n.get("content-desc","").strip()] or n.get("content-desc","").startswith(label+","):return n
+                  time.sleep(.4)
+              raise AssertionError((label,[(n.get("text"),n.get("content-desc")) for n in ns if n.get("text") or n.get("content-desc")]))
+          def tap(label,timeout=30):
+              n=find(label,timeout);x,y,a,b=map(int,re.findall(r'\d+',n.get("bounds")));shell("input","tap",(x+a)//2,(y+b)//2);time.sleep(.65)
+          def tap_tab(label):
+              # Home also has a Scan action. Select the actual bottom tab.
+              candidates=[n for n in nodes() if label in [n.get("text","").strip(),n.get("content-desc","").strip()]]
+              assert candidates,label
+              n=max(candidates,key=lambda n:int(re.findall(r'\d+',n.get("bounds"))[1]))
+              x,y,a,b=map(int,re.findall(r'\d+',n.get("bounds")));shell("input","tap",(x+a)//2,(y+b)//2);time.sleep(.7)
+          def shot(name):(p/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
+          def launch():shell("am","start","-W","-n","com.flux.docs/.MainActivity");time.sleep(1.5)
+          def text(s):shell("input","text",s.replace(" ","%s"));time.sleep(.4)
+          def back():shell("input","keyevent",4);time.sleep(.6)
+          def make_pdf(path):
+              content=b"BT /F1 26 Tf 50 700 Td (Flux document test) Tj 0 -45 Td (Searchable sample invoice) Tj ET"
+              objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(content)).encode()+b" >>\nstream\n"+content+b"\nendstream"]
+              b=b"%PDF-1.4\n"; offsets=[0]
+              for i,o in enumerate(objs,1):offsets.append(len(b));b+=f"{i} 0 obj\n".encode()+o+b"\nendobj\n"
+              pos=len(b);b+=f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode()+b"".join(f"{o:010d} 00000 n \n".encode()for o in offsets[1:])+f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{pos}\n%%EOF\n".encode()
+              pathlib.Path(path).write_bytes(b)
+          def make_epub(path):
+              with zipfile.ZipFile(path,"w")as z:
+                  z.writestr("mimetype","application/epub+zip")
+                  z.writestr("META-INF/container.xml",'<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+                  z.writestr("OPS/book.opf",'<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><manifest><item id="c1" href="one.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="two.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>')
+                  z.writestr("OPS/one.xhtml","<html><body><h1>First chapter</h1><p>Flux EPUB reader test.</p></body></html>")
+                  z.writestr("OPS/two.xhtml","<html><body><h1>Second chapter</h1><p>Find the word sapphire.</p></body></html>")
+          def make_photo(path):
+              w,h=600,800
+              def chunk(t,v):return struct.pack("!I",len(v))+t+v+struct.pack("!I",zlib.crc32(t+v)&0xffffffff)
+              rows=[]
+              for y in range(h):
+                  row=bytearray([0])
+                  for x in range(w):
+                      inside=60<x<540 and 100<y<720
+                      val=245 if inside else 45
+                      if inside and 150<x<450 and 220<y<600 and y%50<8:val=60
+                      row+=bytes([val,val,val])
+                  rows.append(row)
+              pathlib.Path(path).write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack("!2I5B",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows)))+chunk(b"IEND",b""))
+          def open_picker(name,photo=False):
+              # Select from Downloads in the standard Android document provider.
+              try:tap(name,5)
+              except AssertionError:
+                  try:tap("Show roots",4)
+                  except AssertionError:
+                      try:tap("Open from",4)
+                      except AssertionError:shell("input","tap",45,87)
+                  tap("Downloads");tap(name)
+              if photo:
+                  try:tap("Open",5)
+                  except AssertionError:pass
+          try:
+              shell("wm","size","900x2000");shell("wm","density","360");shell("cmd","uimode","night","yes")
+              for retry in range(30):
+                  try:
+                      shell("mkdir","-p","/sdcard/Download");shell("ls","-d","/sdcard/Download");break
+                  except sp.CalledProcessError:time.sleep(2)
+              else:raise AssertionError("Emulator shared storage did not mount")
+              make_pdf("UpgradeSample.pdf");make_pdf("UpgradeDevice.pdf")
+              adb("push","UpgradeSample.pdf","/sdcard/Download/UpgradeSample.pdf")
+              adb("push","UpgradeDevice.pdf","/sdcard/Download/UpgradeDevice.pdf")
+              adb("install","FluxDocs-1.1.1.apk");launch();tap("Not now")
+              tap("Import document");open_picker("UpgradeSample.pdf");find("PDF page 1",45)
+              tap("Bookmark page");tap("Note");tap("Note");text("Keep-me");back();tap("Save");shot("before")
+              tap("Back")
+              shell("mv","/sdcard/Download/UpgradeSample.pdf","/sdcard/Download/UpgradeOriginal.pdf")
+              shell("appops","set","--uid","com.flux.docs","MANAGE_EXTERNAL_STORAGE","allow")
+              shell("am","force-stop","com.flux.docs");launch();tap_tab("Library");tap("UpgradeDevice");find("PDF page 1",45)
+              tap("Bookmark page");tap("Back")
+              shell("am","force-stop","com.flux.docs")
+              adb("install","-r","FluxDocs-1.2.0.apk")
+              assert b"versionName=1.2.0" in shell("dumpsys","package","com.flux.docs")
+              launch();tap_tab("Library");tap("UpgradeSample");find("PDF page 1",45)
+              tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");find("1 · Keep-me");shot("retained");tap("Close");tap("Back")
+              shell("appops","set","--uid","com.flux.docs","MANAGE_EXTERNAL_STORAGE","allow")
+              shell("am","force-stop","com.flux.docs");launch();tap_tab("Library");find("UpgradeDevice",45);shot("device-library")
+              tap("UpgradeDevice");find("PDF page 1",45);tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");tap("Close");shot("device-reader")
+              print("Signed in-place upgrade preserved imported PDF, bookmark and note; automatic device PDF discovery and opening passed.")
+          finally:
+              shot("final");(p/"crashes.txt").write_bytes(adb("logcat","-b","crash","-d"))
+          PY
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: python3 signed-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Signed-install-screens
+          path: signed-screens/
+          if-no-files-found: ignore
