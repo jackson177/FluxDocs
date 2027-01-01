@@ -16,6 +16,7 @@ jobs:
         with:
           run-id: 53178166048
           artifact-ids: 18417206331
+          merge-multiple: true
           github-token: ${{ github.token }}
       - name: Verify exact candidate artifact metadata
         env:
