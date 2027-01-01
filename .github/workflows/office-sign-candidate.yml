@@ -1,7 +1,7 @@
 name: Verify and sign Flux Docs 1.2.0 candidate
 on:
   workflow_run:
-    workflows: ['Flux Docs Office source build']
+    workflows: ['Flux Docs Office checkpoint recovery']
     branches: [main]
     types: [completed]
   workflow_dispatch:
@@ -12,7 +12,7 @@ jobs:
   candidate:
     # The source build never receives signing credentials. Only the exact
     # approved source run and known base artifacts are consumed here.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53154497876 && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53177546934 && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,12 +27,12 @@ jobs:
             gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$sha" --arg name "$name" --arg repo "$GH_REPO" \
               '.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .name == $name and .conclusion == "success"'
           }
-          check_run 53154497876 1f2ef7fe7947033b6b50949a78e4956953509f8b 'Flux Docs Office source build'
+          check_run 53177546934 49ba6dcafc9c127cd5cc08471cc34b7e0e134598 'Flux Docs Office checkpoint recovery'
           check_run 53139887993 338be2c9a313cd13bd76e5386029ddd7963fc275 'Flux Docs Android'
           check_run 53140924122 8d85d143583c2d0060bcfffc5771b81364bd3e18 'Flux Docs Office prototype'
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53154497876
+          run-id: 53177546934
           name: Office-source-arm64-unsigned
           path: native
           github-token: ${{ github.token }}
