@@ -41,21 +41,138 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import kotlin.math.*
 private val rc @Composable get()=MaterialTheme.colorScheme
 private fun copyReaderText(ctx:Context,text:String){(ctx.getSystemService(Context.CLIPBOARD_SERVICE)as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Extracted text",text));Toast.makeText(ctx,"Copied",Toast.LENGTH_SHORT).show()}
-@Composable private fun ReaderPill(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,click:()->Unit,active:Boolean=false,enabled:Boolean=true){
-    FilledTonalButton(click,enabled=enabled,colors=ButtonDefaults.filledTonalButtonColors(containerColor=if(active)rc.primary else rc.secondaryContainer,contentColor=if(active)rc.onPrimary else rc.onSecondaryContainer)){
-        Icon(icon,null,Modifier.size(19.dp));Spacer(Modifier.width(6.dp));Text(label,fontWeight=FontWeight.Bold,fontSize=13.sp)
+private data class ReaderAction(
+    val label:String,val icon:ImageVector,val click:()->Unit,
+    val active:Boolean=false,val enabled:Boolean=true
+)
+private val ReaderActionStyle=TextStyle(fontSize=13.sp,fontWeight=FontWeight.Bold)
+@Composable private fun ReaderPill(action:ReaderAction,modifier:Modifier){
+    FilledTonalButton(
+        onClick=action.click,modifier=modifier.heightIn(min=48.dp),enabled=action.enabled,
+        shape=CircleShape,
+        contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp),
+        colors=ButtonDefaults.filledTonalButtonColors(
+            containerColor=if(action.active)rc.primary else rc.secondaryContainer,
+            contentColor=if(action.active)rc.onPrimary else rc.onSecondaryContainer)
+    ){
+        Icon(action.icon,null,Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(action.label,style=ReaderActionStyle,textAlign=TextAlign.Center)
+    }
+}
+@Composable private fun ReaderActionGrid(actions:List<ReaderAction>){
+    val measurer=rememberTextMeasurer()
+    val density=LocalDensity.current
+    // The measured value handles Android's nonlinear accessibility font scaling.
+    // Three pills fit only when the widest full label, icon and padding fit every cell.
+    val widest=actions.maxOfOrNull { action->
+        with(density){measurer.measure(AnnotatedString(action.label),style=ReaderActionStyle,
+            maxLines=1,softWrap=false).size.width.toDp()}
+    }?:0.dp
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top=4.dp)){
+        val columns=if(maxWidth>=(widest+40.dp)*3+8.dp)3 else 2
+        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+            actions.chunked(columns).forEach { row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),
+                    verticalAlignment=Alignment.CenterVertically){
+                    row.forEach { action->ReaderPill(action,Modifier.weight(1f)) }
+                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun ReaderFooter(page:Int,count:Int,pdf:Boolean,continuous:Boolean,zoom:Float,
+    pageGo:(Int)->Unit,setLayout:(Boolean)->Unit,setZoom:(Float)->Unit){
+    val pageLabel="${if(count==0)0 else page+1} / $count"
+    val zoomLabel="${(zoom*100).roundToInt()}%"
+    val pageStyle=TextStyle(fontSize=14.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+    val zoomStyle=TextStyle(fontSize=12.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+    val measurer=rememberTextMeasurer()
+    val density=LocalDensity.current
+    val pageWidth=with(density){measurer.measure(AnnotatedString(pageLabel),style=pageStyle,
+        softWrap=false,maxLines=1).size.width.toDp()}
+    val zoomWidth=with(density){measurer.measure(AnnotatedString(zoomLabel),style=zoomStyle,
+        softWrap=false,maxLines=1).size.width.toDp()}
+    val pageControls:@Composable ()->Unit={
+        Surface(color=rc.surfaceContainerHigh,shape=CircleShape){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                IconButton({pageGo(page-1)},enabled=page>0){Icon(Icons.Filled.ChevronLeft,"Previous page")}
+                Text(pageLabel,style=pageStyle)
+                IconButton({pageGo(page+1)},enabled=page<count-1){Icon(Icons.Filled.ChevronRight,"Next page")}
+            }
+        }
+    }
+    val layoutControl:@Composable ()->Unit={
+        FilledTonalIconButton({setLayout(!continuous)},enabled=count>0){
+            Icon(if(continuous)Icons.Filled.ViewDay else Icons.Filled.ViewCarousel,
+                if(continuous)"Continuous vertical scrolling" else "Horizontal swipe paging")
+        }
+    }
+    val zoomControls:@Composable ()->Unit={
+        Surface(color=rc.surfaceContainerHigh,shape=CircleShape){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                IconButton({setZoom((zoom-.25f).coerceAtLeast(1f))}){Icon(Icons.Filled.Remove,"Zoom out")}
+                Text(zoomLabel,style=zoomStyle)
+                IconButton({setZoom((zoom+.25f).coerceAtMost(if(pdf)4f else 2.5f))}){Icon(Icons.Filled.Add,"Zoom in")}
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top=4.dp)){
+        // Five 48 dp touch targets and both measured counters must actually fit.
+        if(maxWidth>=240.dp+pageWidth+zoomWidth+8.dp){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+                verticalAlignment=Alignment.CenterVertically){
+                pageControls();layoutControl();zoomControls()
+            }
+        }else{
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp),
+                horizontalAlignment=Alignment.CenterHorizontally){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,
+                    verticalAlignment=Alignment.CenterVertically){
+                    pageControls()
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterHorizontally),
+                    verticalAlignment=Alignment.CenterVertically){
+                    layoutControl();zoomControls()
+                }
+            }
+        }
+    }
+}
+
+// The reader's result lists use the same connected, rounded surface vocabulary
+// as the rest of Flux, and keep text / trailing delete targets independently usable.
+@Composable private fun ReaderResultRow(label:String,icon:ImageVector,onClick:()->Unit,
+    tail:@Composable ()->Unit={}){
+    Surface(color=rc.surfaceContainerHighest,shape=RoundedCornerShape(18.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.weight(1f).clickable(onClick=onClick).padding(horizontal=12.dp,vertical=12.dp),
+                horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                Icon(icon,null,Modifier.size(20.dp),tint=rc.onSurfaceVariant)
+                Text(label,Modifier.weight(1f),fontWeight=FontWeight.Medium)
+            }
+            tail()
+        }
     }
 }
 @Composable private fun ReaderTextResult(text:String,close:()->Unit){
     val ctx=LocalContext.current
-    AlertDialog(onDismissRequest=close,title={Text("Extracted text")},text={Box(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())){SelectionContainer{Text(text.ifBlank{"No readable text found. English and Arabic recognition are supported."})}}},
-        confirmButton={TextButton({copyReaderText(ctx,text)},enabled=text.isNotBlank()){Text("Copy")}},dismissButton={TextButton(close){Text("Close")}})
+    FluxDialog(onDismissRequest=close,title={Text("Extracted text")},text={Box(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())){SelectionContainer{Text(text.ifBlank{"No readable text found. English and Arabic recognition are supported."})}}},
+        confirmButton={Button({copyReaderText(ctx,text)},enabled=text.isNotBlank()){Text("Copy")}},dismissButton={FilledTonalButton(close){Text("Close")}})
 }
 @Composable fun Reader(store:DocumentStore,doc:Doc,back:()->Unit){
     val scope=rememberCoroutineScope()
@@ -143,14 +260,14 @@ private fun copyReaderText(ctx:Context,text:String){(ctx.getSystemService(Contex
             FilledTonalIconButton({update{it.copy(bookmarks=if(page in it.bookmarks)it.bookmarks-page else it.bookmarks+page)}},enabled=count>0){Icon(if(page in doc.bookmarks)Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,"Bookmark page")}
             Box{
                 FilledTonalIconButton({more=true}){Icon(Icons.Filled.MoreVert,"Reader menu")}
-                DropdownMenu(more,{more=false}){
-                    DropdownMenuItem(text={Text("Search text")},onClick={more=false;search=true},leadingIcon={Icon(Icons.Filled.Search,null)})
-                    DropdownMenuItem(text={Text("Bookmarks and notes")},onClick={more=false;bookmarks=true},leadingIcon={Icon(Icons.Filled.Bookmarks,null)})
-                    DropdownMenuItem(text={Text("Export original")},onClick={more=false;exportMarked=false;if(pdf)exportPdf.launch(doc.title+".pdf")else exportEpub.launch(doc.title+".epub")})
-                    if(pdf)DropdownMenuItem(text={Text("Export annotated PDF")},onClick={more=false;exportMarked=true;exportPdf.launch(doc.title+" annotated.pdf")})
-                    DropdownMenuItem(text={Text("Share original")},onClick={more=false;runCatching{store.share(doc)}.onFailure{error=it.message}})
-                    DropdownMenuItem(text={Text(if(continuous)"Horizontal swipe paging" else "Continuous vertical scrolling")},onClick={more=false;setLayout(!continuous)},leadingIcon={Icon(if(continuous)Icons.Filled.ViewCarousel else Icons.Filled.ViewDay,null)})
-                    DropdownMenuItem(text={Text(if(night)"Normal pages"else"Dark reading mode")},onClick={more=false;night=!night})
+                FluxMenu(more,{more=false}){
+                    FluxMenuItem(text={Text("Search text")},onClick={more=false;search=true},leadingIcon={Icon(Icons.Filled.Search,null)})
+                    FluxMenuItem(text={Text("Bookmarks and notes")},onClick={more=false;bookmarks=true},leadingIcon={Icon(Icons.Filled.Bookmarks,null)})
+                    FluxMenuItem(text={Text("Export original")},leadingIcon={Icon(Icons.Filled.Download,null)},onClick={more=false;exportMarked=false;if(pdf)exportPdf.launch(doc.title+".pdf")else exportEpub.launch(doc.title+".epub")})
+                    if(pdf)FluxMenuItem(text={Text("Export annotated PDF")},leadingIcon={Icon(Icons.Filled.Edit,null)},onClick={more=false;exportMarked=true;exportPdf.launch(doc.title+" annotated.pdf")})
+                    FluxMenuItem(text={Text("Share original")},leadingIcon={Icon(Icons.Filled.Share,null)},onClick={more=false;runCatching{store.share(doc)}.onFailure{error=it.message}})
+                    FluxMenuItem(text={Text(if(continuous)"Horizontal swipe paging" else "Continuous vertical scrolling")},onClick={more=false;setLayout(!continuous)},leadingIcon={Icon(if(continuous)Icons.Filled.ViewCarousel else Icons.Filled.ViewDay,null)})
+                    FluxMenuItem(text={Text(if(night)"Normal pages"else"Dark reading mode")},leadingIcon={Icon(if(night)Icons.Filled.LightMode else Icons.Filled.DarkMode,null)},onClick={more=false;night=!night})
                 }
             }
         }
@@ -163,53 +280,42 @@ private fun copyReaderText(ctx:Context,text:String){(ctx.getSystemService(Contex
                     {error=it})
             }else if(load)CircularProgressIndicator()
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            ReaderPill("Search",Icons.Filled.Search,{search=true},enabled=count>0)
-            ReaderPill("OCR / Text",Icons.Filled.TextFields,{extract()},enabled=count>0&&!busy)
-            ReaderPill("Note",Icons.Filled.NoteAdd,{note=true},enabled=count>0)
-        }
-        if(pdf){
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                ReaderPill("Highlight",Icons.Filled.BorderColor,{mode=if(mode=="highlight")""else"highlight"},mode=="highlight")
-                ReaderPill("Sign",Icons.Filled.Draw,{mode=if(mode=="sign")""else"sign"},mode=="sign")
-                ReaderPill("Undo",Icons.Filled.Undo,{update{d->val last=d.marks.indexOfLast{it.page==page&&it.kind!="note"};d.copy(marks=d.marks.filterIndexed{i,_->i!=last})}},enabled=doc.marks.any{it.page==page&&it.kind!="note"})
+        ReaderActionGrid(buildList {
+            add(ReaderAction("Search",Icons.Filled.Search,{search=true},enabled=count>0))
+            add(ReaderAction("OCR / Text",Icons.Filled.TextFields,{extract()},enabled=count>0&&!busy))
+            add(ReaderAction("Note",Icons.Filled.NoteAdd,{note=true},enabled=count>0))
+            if(pdf){
+                add(ReaderAction("Highlight",Icons.Filled.BorderColor,{mode=if(mode=="highlight")""else"highlight"},active=mode=="highlight",enabled=count>0))
+                add(ReaderAction("Sign",Icons.Filled.Draw,{mode=if(mode=="sign")""else"sign"},active=mode=="sign",enabled=count>0))
+                add(ReaderAction("Undo",Icons.Filled.Undo,{update{d->val last=d.marks.indexOfLast{it.page==page&&it.kind!="note"};d.copy(marks=d.marks.filterIndexed{i,_->i!=last})}},enabled=doc.marks.any{it.page==page&&it.kind!="note"}))
             }
-        }
+        })
         if(mode.isNotEmpty())Hint(if(mode=="sign")"Draw your signature on the page. Export annotated PDF to keep it."else "Drag on the page to highlight. Tap Highlight again to exit.")
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            IconButton({pageGo(page-1)},enabled=page>0){Icon(Icons.Filled.ChevronLeft,"Previous page")}
-            Text("${if(count==0)0 else page+1} / $count",fontWeight=FontWeight.Bold)
-            IconButton({pageGo(page+1)},enabled=page<count-1){Icon(Icons.Filled.ChevronRight,"Next page")}
-            Spacer(Modifier.weight(1f))
-            IconButton({setLayout(!continuous)},enabled=count>0){Icon(if(continuous)Icons.Filled.ViewDay else Icons.Filled.ViewCarousel,if(continuous)"Continuous vertical scrolling" else "Horizontal swipe paging")}
-            IconButton({zoom=(zoom-.25f).coerceAtLeast(1f)}){Icon(Icons.Filled.Remove,"Zoom out")}
-            Text("${(zoom*100).roundToInt()}%",fontSize=12.sp)
-            IconButton({zoom=(zoom+.25f).coerceAtMost(if(pdf)4f else 2.5f)}){Icon(Icons.Filled.Add,"Zoom in")}
-        }
+        ReaderFooter(page,count,pdf,continuous,zoom,{pageGo(it)},{setLayout(it)},{zoom=it})
         if(count>1)Slider(page.toFloat(),{if(it.roundToInt()!=page)pageGo(it.roundToInt())},valueRange=0f..(count-1).toFloat(),modifier=Modifier.fillMaxWidth().height(28.dp))
     }
     if(note){
         var value by remember{mutableStateOf("")}
-        AlertDialog(onDismissRequest={note=false},title={Text("Page note")},text={OutlinedTextField(value,{value=it},label={Text("Note")})},confirmButton={TextButton({update{it.copy(marks=it.marks+Mark(page,"note",emptyList(),value.trim()))};note=false},enabled=value.isNotBlank()){Text("Save")}},dismissButton={TextButton({note=false}){Text("Cancel")}})
+        FluxDialog(onDismissRequest={note=false},title={Text("Page note")},text={OutlinedTextField(value,{value=it},label={Text("Note")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp))},confirmButton={Button({update{it.copy(marks=it.marks+Mark(page,"note",emptyList(),value.trim()))};note=false},enabled=value.isNotBlank()){Text("Save")}},dismissButton={FilledTonalButton({note=false}){Text("Cancel")}})
     }
-    if(bookmarks)AlertDialog(onDismissRequest={bookmarks=false},title={Text("Bookmarks and notes")},text={
-        Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){
+    if(bookmarks)FluxDialog(onDismissRequest={bookmarks=false},title={Text("Bookmarks and notes")},text={
+        Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
             if(doc.bookmarks.isEmpty()&&doc.marks.none{it.kind=="note"})Hint("No bookmarks or notes yet.")
-            doc.bookmarks.sorted().forEach{p->TextButton({pageGo(p);bookmarks=false}){Text("Bookmark · ${p+1}")}}
-            doc.marks.filter{it.kind=="note"}.forEach{m->Row(verticalAlignment=Alignment.CenterVertically){TextButton({pageGo(m.page);bookmarks=false},Modifier.weight(1f)){Text("${m.page+1} · ${m.note}")};IconButton({update{d->d.copy(marks=d.marks-m)}}){Icon(Icons.Filled.Delete,"Delete note")}}}
+            doc.bookmarks.sorted().forEach{p->ReaderResultRow("Bookmark · ${p+1}",Icons.Filled.Bookmark,{pageGo(p);bookmarks=false})}
+            doc.marks.filter{it.kind=="note"}.forEach{m->ReaderResultRow("${m.page+1} · ${m.note}",Icons.Filled.Note,{pageGo(m.page);bookmarks=false}){IconButton({update{d->d.copy(marks=d.marks-m)}}){Icon(Icons.Filled.Delete,"Delete note")}}}
         }
-    },confirmButton={TextButton({bookmarks=false}){Text("Close")}})
-    if(search)AlertDialog(onDismissRequest={searchJob?.cancel();search=false},title={Text("Search document")},text={
+    },confirmButton={FilledTonalButton({bookmarks=false}){Text("Close")}})
+    if(search)FluxDialog(onDismissRequest={searchJob?.cancel();search=false},title={Text("Search document")},text={
         Column{
-            OutlinedTextField(query,{query=it},singleLine=true,label={Text("Find text")},trailingIcon={IconButton({runSearch()}){Icon(Icons.Filled.Search,"Run search")}})
+            OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),singleLine=true,label={Text("Find text")},trailingIcon={IconButton({runSearch()}){Icon(Icons.Filled.Search,"Run search")}})
             Button({runSearch()},enabled=query.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Search")}
-            Hint(searchProgress);Column(Modifier.heightIn(max=300.dp).verticalScroll(rememberScrollState())){
-                hits.forEach{(p,excerpt)->TextButton({searchJob?.cancel();pageGo(p);search=false}){Text("${p+1} · $excerpt")}}
+            Hint(searchProgress);Column(Modifier.heightIn(max=300.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                hits.forEach{(p,excerpt)->ReaderResultRow("${p+1} · $excerpt",Icons.Filled.Description,{searchJob?.cancel();pageGo(p);search=false})}
             }
         }
-    },confirmButton={TextButton({searchJob?.cancel();search=false}){Text("Close")}})
+    },confirmButton={FilledTonalButton({searchJob?.cancel();search=false}){Text("Close")}})
     showText?.let{ReaderTextResult(it){showText=null}}
-    error?.let{AlertDialog(onDismissRequest={error=null},title={Text("Couldn't read document")},text={Text(it)},confirmButton={TextButton({error=null}){Text("OK")}})}
+    error?.let{FluxDialog(onDismissRequest={error=null},title={Text("Couldn't read document")},text={Text(it)},confirmButton={FilledTonalButton({error=null}){Text("OK")}})}
 }
 
 // Page render cache is scoped to one open document. It retains only a bounded number

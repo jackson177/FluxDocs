@@ -488,8 +488,8 @@ fun PdfToolkit(store:DocumentStore,documents:List<Doc>,initialDoc:Doc?,back:()->
             Spacer(Modifier.height(8.dp))
         }
     }
-    result?.let{r->AlertDialog(onDismissRequest={result=null},title={Text("PDFs ready")},text={Column{Text(r.message);r.documents.take(4).forEach{Hint(it.title)};if(r.documents.size>4)Hint("And ${r.documents.size-4} more")}},confirmButton={TextButton({result=null;if(r.documents.size==1)open(r.documents.first())else back()}){Text(if(r.documents.size==1)"Open PDF" else "Done")}},dismissButton={if(r.documents.size==1)TextButton({result=null}){Text("Done")}})}
-    error?.let{AlertDialog(onDismissRequest={error=null},title={Text("Couldn't complete PDF operation")},text={Text(it)},confirmButton={TextButton({error=null}){Text("OK")}})}
+    result?.let{r->FluxDialog(onDismissRequest={result=null},title={Text("PDFs ready")},text={Column{Text(r.message);r.documents.take(4).forEach{Hint(it.title)};if(r.documents.size>4)Hint("And ${r.documents.size-4} more")}},confirmButton={Button({result=null;if(r.documents.size==1)open(r.documents.first())else back()}){Text(if(r.documents.size==1)"Open PDF" else "Done")}},dismissButton={if(r.documents.size==1)TextButton({result=null}){Text("Done")}})}
+    error?.let{FluxDialog(onDismissRequest={error=null},title={Text("Couldn't complete PDF operation")},text={Text(it)},confirmButton={Button({error=null}){Text("OK")}})}
 }
 
 /** Map a normalized displayed-page point into the unrotated PDF crop box. */

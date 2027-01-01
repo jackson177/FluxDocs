@@ -37,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -47,6 +48,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,20 +76,26 @@ class MainActivity:ComponentActivity(){
         setContent{
             var theme by remember{mutableIntStateOf(store.prefs.getInt("theme",0))}
             var dynamic by remember{mutableStateOf(store.prefs.getBoolean("dynamic",true))}
+            var themedHeader by remember{mutableStateOf(store.prefs.getBoolean("themedHeaderIcon",false))}
+            val toggleHeader:()->Unit={themedHeader=!themedHeader;store.prefs.edit().putBoolean("themedHeaderIcon",themedHeader).apply()}
             val dark=if(theme==0)isSystemInDarkTheme()else theme>=2
             val scheme=fluxPalette(this,dark,theme==3,dynamic)
             SideEffect{WindowCompat.getInsetsController(window,window.decorView).apply{isAppearanceLightStatusBars=!dark;isAppearanceLightNavigationBars=!dark}}
             MaterialTheme(colorScheme=scheme){
                 Surface(Modifier.fillMaxSize(),color=scheme.surface){
-                    DocsApp(store,incoming,{incoming=null},theme,dynamic,
-                        {theme=it;store.prefs.edit().putInt("theme",it).apply()},
-                        {dynamic=it;store.prefs.edit().putBoolean("dynamic",it).apply()})
+                    CompositionLocalProvider(LocalThemedHeader provides themedHeader,LocalToggleHeader provides toggleHeader){
+                        DocsApp(store,incoming,{incoming=null},theme,dynamic,
+                            {theme=it;store.prefs.edit().putInt("theme",it).apply()},
+                            {dynamic=it;store.prefs.edit().putBoolean("dynamic",it).apply()})
+                    }
                 }
             }
         }
     }
 }
 private val c @Composable get()=MaterialTheme.colorScheme
+private val LocalThemedHeader=compositionLocalOf{false}
+private val LocalToggleHeader=compositionLocalOf<()->Unit>{{}}
 private val tabs=listOf("Home","Library","Scan","Menu")
 private val normal=listOf(Icons.Outlined.Home,Icons.Outlined.FolderOpen,Icons.Outlined.DocumentScanner)
 private val selected=listOf(Icons.Filled.Home,Icons.Filled.Folder,Icons.Filled.DocumentScanner)
@@ -147,8 +158,18 @@ private fun segment(i:Int,n:Int):RoundedCornerShape{
 }
 @Composable fun Header(title:String,back:(()->Unit)?=null,tail:@Composable ()->Unit={}){
     Row(Modifier.fillMaxWidth().height(66.dp),verticalAlignment=Alignment.CenterVertically){
-        if(back==null)Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xff263d61)),contentAlignment=Alignment.Center){
-            Image(painterResource(R.drawable.docs_color),null,Modifier.size(53.dp))
+        if(back==null){
+            val themed=LocalThemedHeader.current
+            val toggle=LocalToggleHeader.current
+            val haptic=LocalHapticFeedback.current
+            Box(Modifier.size(38.dp).clip(if(themed)RoundedCornerShape(10.dp)else CircleShape)
+                .background(if(themed)Color.Transparent else Color(0xff263d61))
+                .semantics{contentDescription="Flux Docs icon";stateDescription=if(themed)"Themed" else "Original"}
+                .clickable(role=Role.Button){haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);toggle()},
+                contentAlignment=Alignment.Center){
+                if(themed)Icon(painterResource(R.drawable.docs_mono),null,Modifier.requiredSize(68.dp),tint=c.primary)
+                else Image(painterResource(R.drawable.docs_color),null,Modifier.requiredSize(68.dp))
+            }
         }else FilledTonalIconButton(back){Icon(Icons.Filled.ChevronLeft,"Back")}
         Text(title,Modifier.weight(1f).padding(horizontal=8.dp),fontSize=25.sp,fontWeight=FontWeight.Black,letterSpacing=(-.6).sp,maxLines=1,overflow=TextOverflow.Ellipsis)
         tail()
@@ -279,7 +300,7 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
         ScanEditor(scans,{draft=false}, {startScanner()}, {imagePicker.launch(arrayOf("image/*"))},busy,{name,options->
             task{val doc=store.scan(scans.map{it.current},name,options);store.add(doc);scans.clear();draft=false;opened=doc.id}
         })
-        error?.let{AlertDialog(onDismissRequest={error=null},title={Text("Couldn't finish")},text={Text(it)},confirmButton={TextButton({error=null}){Text("OK")}})}
+        error?.let{FluxDialog(onDismissRequest={error=null},title={Text("Couldn't finish")},text={Text(it)},confirmButton={Button({error=null}){Text("OK")}})}
         return
     }
     BackHandler(tab!=0||settings){if(settings)settings=false else if(tab==1&&folderMode&&location.isNotEmpty())folderPath=location.dropLast(1).joinToString("/") else tab=0}
@@ -292,10 +313,7 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     val listing=if(folderMode&&query.isBlank())visible.filter{libraryFolder(it)==location} else visible
     Scaffold(containerColor=c.surface,contentColor=c.onSurface,bottomBar={FluxDock(tab){tab=it;settings=false}},
         floatingActionButton={if(tab<=1&&!settings){
-            val radius by animateDpAsState(if(scroll.canScrollBackward)28.dp else 18.dp,label="FAB corners")
-            FloatingActionButton({startScanner()},shape=RoundedCornerShape(radius),containerColor=c.primary,contentColor=c.onPrimary){
-                Row(Modifier.animateContentSize().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Filled.DocumentScanner,"Scan document");if(!scroll.canScrollBackward)Text("  Scan document",fontWeight=FontWeight.Bold)}
-            }
+            ScanFab(scroll.canScrollBackward,{startScanner()})
         }}){pad->
         Column(Modifier.fillMaxSize().padding(pad).padding(horizontal=14.dp)){
             Header(if(settings)"Preferences" else if(tab==0)"flux docs" else tabs[tab],if(settings)({settings=false})else null){
@@ -304,6 +322,14 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
             if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
             LazyColumn(Modifier.fillMaxSize(),state=scroll,verticalArrangement=Arrangement.spacedBy(3.dp),contentPadding=PaddingValues(bottom=if(tab<=1)100.dp else 18.dp)){
                 if(tab==0){
+                    val recentPdfs=library.filter{it.type=="pdf"}.take(6)
+                    if(recentPdfs.isNotEmpty()){
+                        item(key="pdf-carousel"){
+                            Row(verticalAlignment=Alignment.CenterVertically){Section("Recent PDFs");Spacer(Modifier.weight(1f));TextButton({tab=1;filter=1;folderMode=false;folderPath=""}){Text("See all PDFs")}}
+                            PdfHomeCarousel(store,recentPdfs){opened=it.id}
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
                     item{
                         Surface(color=c.primaryContainer,shape=RoundedCornerShape(topStart=30.dp,topEnd=30.dp,bottomStart=6.dp,bottomEnd=6.dp)){
                             Column(Modifier.fillMaxWidth().padding(20.dp)){
@@ -368,12 +394,19 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
                     item{RowCard(2,5,"Import document","Add a PDF or EPUB",Icons.Filled.FileOpen,{filePicker.launch(arrayOf("application/pdf","application/epub+zip"))}){Icon(Icons.Filled.ChevronRight,null)}}
                     item{RowCard(3,5,"Device library",if(storageGranted)"Refresh documents in shared storage" else "Find PDFs and EPUBs",Icons.Filled.FolderOpen,{if(storageGranted)refreshStorage(true)else storagePrompt=true}){Icon(Icons.Filled.ChevronRight,null)}}
                     item{RowCard(4,5,"PDF toolkit","Merge, split, compress, reorder and more",Icons.Filled.Build,{toolkitDoc=null;toolkit=true}){Icon(Icons.Filled.ChevronRight,null)}}
-                    item{Section("About");Surface(shape=RoundedCornerShape(26.dp),color=c.surfaceContainer){Column(Modifier.fillMaxWidth().padding(18.dp)){Text("Flux Docs",fontSize=21.sp,fontWeight=FontWeight.Black);Hint("Version 1.1.0 · Private, on-device documents")}}}
+                    item{Section("About");Surface(shape=RoundedCornerShape(26.dp),color=c.surfaceContainer){Column(Modifier.fillMaxWidth().padding(18.dp)){Text("Flux Docs",fontSize=21.sp,fontWeight=FontWeight.Black);Hint("Version 1.1.1 · Private, on-device documents")}}}
                 }
                 if(tab==3&&settings){
                     item{Section("Appearance")}
                     item{Pills(listOf("System","Light","Dark","OLED"),theme,setTheme)}
-                    item{RowCard(0,1,"Dynamic colors","Match your wallpaper",Icons.Filled.Palette,{setDynamic(!dynamic)}){Switch(dynamic,setDynamic)}}
+                    item{RowCard(0,2,"Dynamic colors","Match your wallpaper",Icons.Filled.Palette,{setDynamic(!dynamic)}){Switch(dynamic,setDynamic)}}
+                    item{
+                        val themed=LocalThemedHeader.current
+                        val toggle=LocalToggleHeader.current
+                        RowCard(1,2,"Themed top icon","Use your wallpaper colors for the Flux Docs header",Icons.Filled.ColorLens,toggle){
+                            Switch(themed,{if(it!=themed)toggle()})
+                        }
+                    }
                     item{Section("Device library");StorageCard(storageGranted,storageBusy,library.count{it.externalPath!=null},storageError,{if(storageGranted)refreshStorage(true)else storagePrompt=true})}
                     item{RowCard(0,1,"Restore hidden documents","Show excluded device files again",Icons.Filled.Restore,{store.restoreHidden();refreshStorage(true)})}
                     item{Section("Privacy");EmptyCard("Documents stay on your device","Device discovery indexes file names only. Your originals are never copied or deleted by the library.")}
@@ -381,8 +414,8 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
             }
         }
     }
-    options?.let{d->ModalBottomSheet(onDismissRequest={options=null}){
-        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+    options?.let{d->FluxActionSheet(onDismissRequest={options=null}){
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
             Section(d.title)
             val labels=listOf(if(d.favorite)"Remove star" else "Star document",if(d.externalPath!=null)"Rename in library" else "Rename",if(d.externalPath!=null)"Set library folder label" else "Move to folder","Share original",if(d.externalPath!=null)"Hide from library" else "Delete") + if(d.type=="pdf")listOf("PDF toolkit")else emptyList()
             val icons=listOf(Icons.Filled.Star,Icons.Filled.Edit,Icons.Filled.Folder,Icons.Filled.Share,Icons.Filled.Delete)+if(d.type=="pdf")listOf(Icons.Filled.Build)else emptyList()
@@ -392,10 +425,32 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
     }}
     rename?.let{d->NameDialog("Rename document",d.title,{rename=null}){value->store.update(d.copy(title=value));rename=null}}
     folder?.let{d->NameDialog("Folder name",d.folder,{folder=null},allowEmpty=true){value->store.update(d.copy(folder=value));folder=null}}
-    remove?.let{d->AlertDialog(onDismissRequest={remove=null},title={Text(if(d.externalPath!=null)"Hide document?"else"Delete document?")},text={Text(if(d.externalPath!=null)"Hide ${d.title} from the library? The file on your device will not be changed." else "Delete ${d.title} from Flux Docs? The original imported file is not changed.")},confirmButton={TextButton({store.remove(d);remove=null}){Text(if(d.externalPath!=null)"Hide"else"Delete",color=c.error)}},dismissButton={TextButton({remove=null}){Text("Cancel")}})}
-    if(storagePrompt)AlertDialog(onDismissRequest={storagePrompt=false},title={Text("Find documents on this device")},text={Text("Allow storage access to automatically discover PDFs and EPUBs in shared storage, including Downloads. Flux Docs indexes their names and opens originals without making another copy. Private app folders are not accessible.")},confirmButton={TextButton({storagePrompt=false;requestStorage()}){Text("Allow access")}},dismissButton={TextButton({storagePrompt=false}){Text("Not now")}})
-    error?.let{AlertDialog(onDismissRequest={error=null},title={Text("Couldn't finish")},text={Text(it)},confirmButton={TextButton({error=null}){Text("OK")}})}
+    remove?.let{d->FluxDialog(onDismissRequest={remove=null},title={Text(if(d.externalPath!=null)"Hide document?"else"Delete document?")},text={Text(if(d.externalPath!=null)"Hide ${d.title} from the library? The file on your device will not be changed." else "Delete ${d.title} from Flux Docs? The original imported file is not changed.")},confirmButton={Button({store.remove(d);remove=null},colors=ButtonDefaults.buttonColors(containerColor=c.errorContainer,contentColor=c.onErrorContainer)){Text(if(d.externalPath!=null)"Hide"else"Delete")}},dismissButton={TextButton({remove=null}){Text("Cancel")}})}
+    if(storagePrompt)FluxDialog(onDismissRequest={storagePrompt=false},title={Text("Find documents on this device")},text={Text("Allow storage access to automatically discover PDFs and EPUBs in shared storage, including Downloads. Flux Docs indexes their names and opens originals without making another copy. Private app folders are not accessible.")},confirmButton={Button({storagePrompt=false;requestStorage()}){Text("Allow access")}},dismissButton={TextButton({storagePrompt=false}){Text("Not now")}})
+    error?.let{FluxDialog(onDismissRequest={error=null},title={Text("Couldn't finish")},text={Text(it)},confirmButton={Button({error=null}){Text("OK")}})}
 }
+@Composable private fun ScanFab(compact:Boolean,open:()->Unit){
+    val progress by animateFloatAsState(if(compact)0f else 1f,tween(210,easing=FastOutSlowInEasing),label="Scan button width")
+    val extra=122.dp*LocalDensity.current.fontScale.coerceIn(1f,1.8f)
+    val shape=RoundedCornerShape(16.dp)
+    val haptic=LocalHapticFeedback.current
+    Box(Modifier.width(56.dp+extra).height(56.dp),contentAlignment=Alignment.CenterEnd){
+        Box(Modifier.width(56.dp+extra*progress).fillMaxHeight().shadow(2.dp,shape).clip(shape)
+            .background(c.primary).semantics(mergeDescendants=true){
+                contentDescription="Scan document"
+                stateDescription=if(compact)"Collapsed" else "Expanded"
+            }.clickable(role=Role.Button){haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);open()},
+            contentAlignment=Alignment.CenterStart){
+            Box(Modifier.size(56.dp),contentAlignment=Alignment.Center){
+                Icon(Icons.Filled.DocumentScanner,null,Modifier.size(24.dp),tint=c.onPrimary)
+            }
+            if(progress>0f)Text("Scan document",Modifier.offset(x=52.dp).wrapContentWidth(Alignment.Start,unbounded=true)
+                .graphicsLayer{alpha=((progress-.22f)/.78f).coerceIn(0f,1f)}.clearAndSetSemantics{},
+                color=c.onPrimary,fontSize=15.sp,fontWeight=FontWeight.ExtraBold,maxLines=1,softWrap=false)
+        }
+    }
+}
+
 @Composable private fun HomeAction(title:String,sub:String,icon:ImageVector,modifier:Modifier,click:()->Unit){
     Surface(onClick=click,modifier=modifier,shape=RoundedCornerShape(topStart=5.dp,topEnd=5.dp,bottomStart=26.dp,bottomEnd=26.dp),color=c.surfaceContainer){
         Column(Modifier.padding(17.dp)){Icon(icon,null,tint=c.primary,modifier=Modifier.size(29.dp));Spacer(Modifier.height(8.dp));Text(title,fontWeight=FontWeight.ExtraBold,fontSize=20.sp);Hint(sub)}
@@ -419,7 +474,7 @@ private fun date(d:Doc)=DateFormat.getDateInstance(DateFormat.MEDIUM).format(Dat
 }
 @Composable fun NameDialog(title:String,initial:String,cancel:()->Unit,allowEmpty:Boolean=false,done:(String)->Unit){
     var name by remember{mutableStateOf(initial)}
-    AlertDialog(onDismissRequest=cancel,title={Text(title)},text={OutlinedTextField(name,{name=it},singleLine=true,label={Text("Name")})},confirmButton={TextButton({done(name.trim())},enabled=allowEmpty||name.isNotBlank()){Text("Save")}},dismissButton={TextButton(cancel){Text("Cancel")}})
+    FluxDialog(onDismissRequest=cancel,title={Text(title)},text={OutlinedTextField(name,{name=it},singleLine=true,label={Text("Name")},shape=RoundedCornerShape(20.dp))},confirmButton={Button({done(name.trim())},enabled=allowEmpty||name.isNotBlank()){Text("Save")}},dismissButton={TextButton(cancel){Text("Cancel")}})
 }
 
 @Composable private fun StorageCard(granted:Boolean,busy:Boolean,count:Int,error:String?,onClick:()->Unit){

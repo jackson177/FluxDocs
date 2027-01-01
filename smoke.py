@@ -66,7 +66,7 @@ def open_picker(name,photo=False):
         except AssertionError:pass
 try:
     shell("wm","size","900x2000");shell("wm","density","360");shell("cmd","uimode","night","yes")
-    adb("install","FluxDocs-1.1.0-debug.apk")
+    adb("install","FluxDocs-1.1.1-debug.apk")
     make_pdf("FluxSample.pdf");make_epub("FluxBook.epub");make_photo("FluxPhoto.png")
     for n in ("FluxSample.pdf","FluxBook.epub","FluxPhoto.png"):adb("push",n,"/sdcard/Download/"+n)
     launch();tap("Not now");find("flux docs");shot("home-empty")
@@ -77,7 +77,10 @@ try:
     tap("Bookmark page");tap("OCR / Text");find("Extracted text",90);shot("ocr")
     tap("Close");tap("Note");tap("Note");text("Sample-note");back();tap("Save")
     tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");shot("bookmarks");tap("Close")
-    tap("Highlight");shell("input","swipe",180,510,590,510,600);tap("Highlight");shot("highlight")
+    tap("Highlight")
+    page_node=find("PDF page 1");x,y,r,b=map(int,re.findall(r'\d+',page_node.get("bounds")))
+    shell("input","swipe",x+(r-x)//5,y+(b-y)//3,x+3*(r-x)//4,y+(b-y)//3,600)
+    tap("Highlight");shot("highlight")
     tap("Back");tap("Import document");open_picker("FluxBook.epub");find("First chapter",45);shot("epub-reader");tap("Next page");find("Second chapter");tap("Back")
     tap_tab("Scan");tap("Import photos");open_picker("FluxPhoto.png",True);find("Scan preview",45);shot("scan-preview")
     tap("Auto crop");tap("Apply crop");tap("B&W");shot("scan-filter");tap("Save PDF");tap("Save");find("PDF page 1",45);shot("scanned-pdf");tap("Back")
@@ -117,10 +120,14 @@ try:
     tap("Newest");tap("Name A–Z");find("Name A–Z")
     tap("Folders")
     shot("library-sort")
+    from smoke_polish_home import verify_home_polish
+    verify_home_polish(globals())
     from smoke_toolkit import verify_pdf_toolkit
     verify_pdf_toolkit(tap,tap_tab,find,shell,adb,shot,back,nodes,text)
     import reader_smoke
     reader_smoke.run(globals())
+    from smoke_polish_reader import verify_reader_polish
+    verify_reader_polish(globals())
     from smoke_scanner import verify_pro_scanner
     verify_pro_scanner(tap,tap_tab,find,shell,adb,shot,back,open_picker)
     print("Document import, PDF and EPUB paging, bookmark/note, scan crop/filter, PDF generation, permission-based device discovery and non-copying refresh verified.")

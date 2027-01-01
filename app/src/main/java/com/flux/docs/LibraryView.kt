@@ -71,9 +71,9 @@ internal fun childFolders(docs:List<Doc>,location:List<String>,path:(Doc)->List<
         }
         Box{
             FilledTonalButton({showSort=true}){Icon(Icons.Filled.Sort,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(sort.label)}
-            DropdownMenu(showSort,{showSort=false}){
+            FluxMenu(showSort,{showSort=false}){
                 LibrarySort.entries.forEach{value->
-                    DropdownMenuItem(text={Text(value.label)},onClick={changeSort(value);showSort=false},trailingIcon={if(value==sort)Icon(Icons.Filled.Check,null)})
+                    FluxMenuItem(text={Text(value.label)},onClick={changeSort(value);showSort=false},trailingIcon={if(value==sort)Icon(Icons.Filled.Check,null)})
                 }
             }
         }

@@ -27,20 +27,28 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import kotlin.math.*
 private val c @Composable get()=MaterialTheme.colorScheme
 private fun copyText(ctx:Context,text:String){(ctx.getSystemService(Context.CLIPBOARD_SERVICE)as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Extracted text",text));Toast.makeText(ctx,"Copied",Toast.LENGTH_SHORT).show()}
-@Composable private fun ActionPill(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,click:()->Unit,active:Boolean=false,enabled:Boolean=true){
-    FilledTonalButton(click,enabled=enabled,colors=ButtonDefaults.filledTonalButtonColors(containerColor=if(active)c.primary else c.secondaryContainer,contentColor=if(active)c.onPrimary else c.onSecondaryContainer)){
-        Icon(icon,null,Modifier.size(19.dp));Spacer(Modifier.width(6.dp));Text(label,fontWeight=FontWeight.Bold,fontSize=13.sp)
+@Composable private fun ActionPill(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,click:()->Unit,
+    active:Boolean=false,enabled:Boolean=true,modifier:Modifier=Modifier){
+    Surface(onClick=click,enabled=enabled,modifier=modifier.heightIn(min=52.dp),shape=RoundedCornerShape(18.dp),
+        color=if(!enabled)c.surfaceContainerHigh else if(active)c.primary else c.secondaryContainer,
+        contentColor=if(!enabled)c.onSurfaceVariant.copy(alpha=.58f)else if(active)c.onPrimary else c.onSecondaryContainer){
+        Column(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally,
+            verticalArrangement=Arrangement.Center){
+            Icon(icon,null,Modifier.size(18.dp));Spacer(Modifier.height(3.dp))
+            Text(label,fontWeight=FontWeight.Bold,fontSize=12.sp,textAlign=TextAlign.Center,lineHeight=14.sp)
+        }
     }
 }
 @Composable private fun TextResult(text:String,close:()->Unit){
     val ctx=LocalContext.current
-    AlertDialog(onDismissRequest=close,title={Text("Extracted text")},text={Box(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())){SelectionContainer{Text(text.ifBlank{"No readable text found. Check the image quality and OCR language."})}}},
-        confirmButton={TextButton({copyText(ctx,text)},enabled=text.isNotBlank()){Text("Copy")}},dismissButton={TextButton(close){Text("Close")}})
+    FluxDialog(onDismissRequest=close,title={Text("Extracted text")},text={Box(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())){SelectionContainer{Text(text.ifBlank{"No readable text found. Check the image quality and OCR language."})}}},
+        confirmButton={Button({copyText(ctx,text)},enabled=text.isNotBlank()){Text("Copy")}},dismissButton={TextButton(close){Text("Close")}})
 }
 @Composable fun ScanEditor(pages:MutableList<ScanPage>,back:()->Unit,add:()->Unit,photos:()->Unit,busy:Boolean,save:(String,ScanOptions)->Unit){
     val scope=rememberCoroutineScope()
@@ -102,18 +110,18 @@ private fun copyText(ctx:Context,text:String){(ctx.getSystemService(Context.CLIP
                 Button({val points=crop!!;crop=null;edit{cropQuad(it,points)}},Modifier.weight(1f)){Text("Apply crop")}
             }
         }else{
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                ActionPill("Auto crop",Icons.Filled.CropFree,{crop=autoQuad(selected!!.source)},enabled=!processing&&!busy)
-                ActionPill("Crop",Icons.Filled.Crop,{crop=listOf(0f,0f,1f,0f,1f,1f,0f,1f)},enabled=!processing&&!busy)
-                ActionPill("Rotate",Icons.Filled.RotateRight,{edit(::rotate)},enabled=!processing&&!busy)
-                ActionPill("OCR",Icons.Filled.TextFields,{chooseOcr=true},enabled=!processing&&!busy)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                ActionPill("Auto crop",Icons.Filled.CropFree,{crop=autoQuad(selected!!.source)},enabled=!processing&&!busy,modifier=Modifier.weight(1f))
+                ActionPill("Crop",Icons.Filled.Crop,{crop=listOf(0f,0f,1f,0f,1f,1f,0f,1f)},enabled=!processing&&!busy,modifier=Modifier.weight(1f))
+                ActionPill("Rotate",Icons.Filled.RotateRight,{edit(::rotate)},enabled=!processing&&!busy,modifier=Modifier.weight(1f))
+                ActionPill("OCR",Icons.Filled.TextFields,{chooseOcr=true},enabled=!processing&&!busy,modifier=Modifier.weight(1f))
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 listOf("Original","Gray","B&W","Enhance").forEachIndexed{i,label->
                     ActionPill(label,when(i){0->Icons.Filled.Image;1->Icons.Filled.FilterBAndW;2->Icons.Filled.Contrast;else->Icons.Filled.AutoFixHigh},{
                         val idx=page;val old=selected!!
                         work{val filtered=withContext(Dispatchers.Default){filter(old.source,i)};if(pages.getOrNull(idx)===old)pages[idx]=old.copy(current=filtered,filter=i)}
-                    },active=(selected?.filter?:0)==i,enabled=!processing&&!busy)
+                    },active=(selected?.filter?:0)==i,enabled=!processing&&!busy,modifier=Modifier.weight(1f))
                 }
             }
         }
@@ -145,7 +153,7 @@ private fun copyText(ctx:Context,text:String){(ctx.getSystemService(Context.CLIP
             Button({saving=true},Modifier.weight(1f),enabled=!processing&&!busy&&crop==null){Text("Save PDF")}
         }
     }
-    if(saving)AlertDialog(
+    if(saving)FluxDialog(
         onDismissRequest={saving=false},
         title={Text("Save PDF")},
         text={
@@ -172,10 +180,10 @@ private fun copyText(ctx:Context,text:String){(ctx.getSystemService(Context.CLIP
                 Hint("Original scans stay on-device. A4 fits the whole page without stretching or cropping.")
             }
         },
-        confirmButton={TextButton({saving=false;save(title.trim(),ScanOptions(paper,searchable,language))},enabled=title.isNotBlank()){Text("Save")}},
+        confirmButton={Button({saving=false;save(title.trim(),ScanOptions(paper,searchable,language))},enabled=title.isNotBlank()){Text("Save")}},
         dismissButton={TextButton({saving=false}){Text("Cancel")}}
     )
-    if(chooseOcr)AlertDialog(
+    if(chooseOcr)FluxDialog(
         onDismissRequest={chooseOcr=false},title={Text("OCR language")},
         text={
             Column{
@@ -187,11 +195,11 @@ private fun copyText(ctx:Context,text:String){(ctx.getSystemService(Context.CLIP
                 Hint("Recognize printed text offline. Arabic and English language models are built in.")
             }
         },
-        confirmButton={TextButton({chooseOcr=false;val current=b;if(current!=null)work{result=recognizeScan(ctx,current,language)}}){Text("Recognize")}},
+        confirmButton={Button({chooseOcr=false;val current=b;if(current!=null)work{result=recognizeScan(ctx,current,language)}}){Text("Recognize")}},
         dismissButton={TextButton({chooseOcr=false}){Text("Cancel")}}
     )
-    if(confirmDelete)AlertDialog(onDismissRequest={confirmDelete=false},title={Text("Remove this page?")},confirmButton={TextButton({pages.removeAt(page);page=page.coerceAtMost(max(0,pages.lastIndex));confirmDelete=false;if(pages.isEmpty())back()}){Text("Remove")}},dismissButton={TextButton({confirmDelete=false}){Text("Cancel")}})
+    if(confirmDelete)FluxDialog(onDismissRequest={confirmDelete=false},title={Text("Remove this page?")},confirmButton={Button({pages.removeAt(page);page=page.coerceAtMost(max(0,pages.lastIndex));confirmDelete=false;if(pages.isEmpty())back()}){Text("Remove")}},dismissButton={TextButton({confirmDelete=false}){Text("Cancel")}})
     result?.let{TextResult(it){result=null}}
-    error?.let{AlertDialog(onDismissRequest={error=null},title={Text("Unable to edit page")},text={Text(it)},confirmButton={TextButton({error=null}){Text("OK")}})}
+    error?.let{FluxDialog(onDismissRequest={error=null},title={Text("Unable to edit page")},text={Text(it)},confirmButton={Button({error=null}){Text("OK")}})}
 }
 private fun description(i:Int)="Scan page ${i+1}"
