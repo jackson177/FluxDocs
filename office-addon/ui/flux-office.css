@@ -556,3 +556,7 @@ html[data-flux-native='true'] #mobile-wizard.menuwizard {
 html[data-flux-native='true'] #mobile-wizard.menuwizard:has(.mobile-wizard-back.close-button)::before {
   padding:14px 18px 4px;
 }
+
+/* Native editable cell field replaces only the non-editing formula chrome.
+ * In-canvas edits, range selections and advanced functions keep upstream UI. */
+html[data-flux-native='true'][data-flux-native-cell] #formulabar-row{display:none!important;}

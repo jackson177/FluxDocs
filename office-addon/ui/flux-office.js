@@ -572,6 +572,21 @@
     target.click();return true;
   };
   const wizardVisible=()=>!!wizard && getComputedStyle(wizard).display!=="none" && wizard.getBoundingClientRect().height>0;
+
+  function cellInfo(map){
+    if(!map||!map.isEditMode()||document.body.getAttribute("data-docType")!=="spreadsheet")return null;
+    const address=(document.querySelector("#addressInput input")?.value||"").trim();
+    // Only a single ordinary cell. Ranges, named selections and complex
+    // selections are left to the full editor, never implicitly overwritten.
+    if(!/^\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6}$/i.test(address))return null;
+    const tab=document.querySelector(".spreadsheet-tab-selected");
+    const layer=document.querySelector("#sc_input_window .ui-custom-textarea-text-layer");
+    if(!tab||!layer)return null;
+    // Match the pinned engine's own textarea extraction: BR is newline.
+    const value=Array.from(layer.children).map(n=>n.tagName==="BR"?"\n":n.textContent||"").join("");
+    if(value.length>32767)return null;
+    return {address,sheet:tab.textContent.trim(),value};
+  }
   const nativeState=()=>{
     const map=nativeMap(),type=document.body.getAttribute("data-docType")||"";
     const editing=back.classList.contains("editmode-on")&&!!map&&map.isEditMode();
@@ -581,7 +596,9 @@
     const commands={};
     for(const id of ["undo","redo","bold","italic","underline"])commands[id]=commandState(id);
     for(const id of ["newslide","duplicate","format","insert","editcell"])commands[id]={enabled:editing,selected:false};
-    return {ready,type,editing,formula,wizard:wizardVisible(),commands};
+    const cell=editing&&!formula&&type==='spreadsheet'?cellInfo(map):null;
+    if(root.hasAttribute('data-flux-native'))root.toggleAttribute('data-flux-native-cell',!!cell&&!wizardVisible());
+    return {ready,type,editing,formula,wizard:wizardVisible(),commands,cell};
   };
   const formatCommand=(map,action,type)=>{
     const command={
@@ -589,7 +606,8 @@
       alignleft:type==="spreadsheet"?".uno:AlignLeft":".uno:LeftPara",
       aligncenter:type==="spreadsheet"?".uno:AlignHorizontalCenter":".uno:CenterPara",
       alignright:type==="spreadsheet"?".uno:AlignRight":".uno:RightPara",
-      newslide:".uno:InsertPage",duplicate:".uno:DuplicatePage"
+      newslide:".uno:InsertPage",duplicate:".uno:DuplicatePage",
+      bullets:".uno:DefaultBullet",numbers:".uno:DefaultNumbering"
     }[action];
     if(!command||!map.isEditMode()||(window.app.isReadOnly&&window.app.isReadOnly()))return false;
     map.sendUnoCommand(command);return true;
@@ -601,6 +619,22 @@
       root.setAttribute("data-flux-native","true");
       window.dispatchEvent(new Event("resize"));
       return true;
+    },
+    // Explicit native field commit, with a fresh selection+value check. Uses
+    // the pinned Calc SID_ENTER_STRING handler's real locale-aware input path.
+    commitCell:(draft)=>{
+      const map=nativeMap(),current=cellInfo(map);
+      if(!nativeState().ready||!root.hasAttribute('data-flux-native')||!current||!draft||typeof draft.value!=='string'||draft.value.length>32767||
+        current.address!==draft.address||current.sheet!==draft.sheet||current.value!==draft.original||nativeState().formula||nativeState().wizard)return false;
+      if(window.app.isReadOnly&&window.app.isReadOnly())return false;
+      map.sendUnoCommand('.uno:EnterString',{StringName:{type:'string',value:draft.value},DontCommit:{type:'boolean',value:false}});
+      return true;
+    },
+    insertText:(value)=>{
+      const map=nativeMap(),state=nativeState();
+      if(!state.ready||!state.editing||state.type!=='text'||state.wizard||typeof value!=='string'||!value.length||value.length>32767||(window.app.isReadOnly&&window.app.isReadOnly()))return false;
+      // Writer FN_INSERT_STRING dispatch is the real selection/cursor edit.
+      map.sendUnoCommand('.uno:InsertText',{Text:{type:'string',value}});return true;
     },
     perform:(action)=>{
       const map=nativeMap(),state=nativeState();
@@ -636,6 +670,11 @@
       }
       if(["bold","italic","underline"].includes(action))return nativeControl(action)?realClick(action):formatCommand(map,action,state.type);
       if(["alignleft","aligncenter","alignright"].includes(action))return formatCommand(map,action,state.type);
+      if(["bullets","numbers"].includes(action)&&state.type==="text")return formatCommand(map,action,state.type);
+      if(["body","heading1","heading2"].includes(action)&&state.type==="text"){
+        const style={body:"Text Body",heading1:"Heading 1",heading2:"Heading 2"}[action];
+        map.sendUnoCommand(".uno:StyleApply",{Style:{type:"string",value:style},FamilyName:{type:"string",value:"ParagraphStyles"}});return true;
+      }
       return false;
     }
   });

@@ -208,26 +208,25 @@ try:
 
     if kind in ("all","xlsx"):
         open_doc("OfficeSheet")
-        # The fixture initially selects A1; native Cell action opens the real
-        # upstream formula input and IME. Require actual Accept action.
-        tap("Cell",20)
-        time.sleep(2);shot("sheet-formula-focus")
-        find("Accept",20)
-        # Verify the real software keyboard before entering data; a focused
-        # formula border alone is insufficient after native tool interaction.
+        # Direct native editable field for the currently selected grid cell.
+        # Test actual keyboard, numeric value and a formula, then export.
+        tap("Cell value",20)
         deadline=time.monotonic()+12
         while time.monotonic()<deadline and b"mInputShown=true" not in shell("dumpsys","input_method"):time.sleep(.5)
-        shot("sheet-keyboard-ready")
-        assert b"mInputShown=true" in shell("dumpsys","input_method"),"Native Cell action did not open keyboard"
+        assert b"mInputShown=true" in shell("dumpsys","input_method"),"Native Cell value field did not open keyboard"
+        shot("native-cell-keyboard")
         shell("input","keyevent","KEYCODE_MOVE_END");shell("input","keyevent","KEYCODE_DEL")
-        shell("input","text","7");time.sleep(.5)
-        if not tap_any(["Accept"],3):
-            shell("input","keyevent","KEYCODE_ENTER")
-        time.sleep(2);shot("sheet-typed")
+        shell("input","text","7");time.sleep(.6);tap("Save cell",15);time.sleep(2)
+        # Select the real adjacent B1 cell, edit its formula using the same field.
+        tapxy(326,265);find("B1",20);tap("Cell value",20)
+        shell("input","keyevent","KEYCODE_MOVE_END")
+        for _ in range(5):shell("input","keyevent","KEYCODE_DEL")
+        shell("input","text","=A1*3");time.sleep(.5);shot("native-cell-formula")
+        tap("Save cell",15);time.sleep(2);shot("sheet-typed")
         sheet=close_and_export("OfficeSheet","xlsx")
         w=load_workbook(sheet);v=load_workbook(sheet,data_only=True)
-        assert w["Data"]["A1"].value==7 and w["Data"]["B1"].value=="=A1*2",(w["Data"]["A1"].value,w["Data"]["B1"].value)
-        assert v["Data"]["B1"].value==14 and w["Second"]["A1"].value=="Second sheet"
+        assert w["Data"]["A1"].value==7 and w["Data"]["B1"].value=="=A1*3",(w["Data"]["A1"].value,w["Data"]["B1"].value)
+        assert v["Data"]["B1"].value==21 and w["Second"]["A1"].value=="Second sheet"
 
 
     if kind in ("all","docx"):
@@ -235,12 +234,17 @@ try:
         # Validate a native formatting bottom sheet and real engine command.
         tap("Format",20);find("Formatting",15);shot("word-native-format")
         tap("Center",15);time.sleep(1)
+        # Native text composer inserts genuine Writer content at selection.
+        tap("Text",20);find("Text to insert",15);shot("word-native-text")
+        tap("Text to insert",15);shell("input","text","%sNativeText");time.sleep(.5)
+        tap("Insert text into document",15);time.sleep(1)
         # Tap the real document canvas, then type through Android keyboard input.
         tapxy(440,600);shell("input","keyevent","KEYCODE_MOVE_END");shell("input","text","%sFluxSigned")
         time.sleep(2);shot("word-typed")
         word=close_and_export("OfficeWord","docx")
         paragraphs=Document(word).paragraphs
         assert any("FluxSigned" in p.text for p in paragraphs),"Word content was not edited/saved"
+        assert any("NativeText" in p.text for p in paragraphs),"Native text insertion did not reach Writer"
         from docx.enum.text import WD_ALIGN_PARAGRAPH
         assert any(p.alignment==WD_ALIGN_PARAGRAPH.CENTER for p in paragraphs),"Native Center formatting action did not reach engine"
 

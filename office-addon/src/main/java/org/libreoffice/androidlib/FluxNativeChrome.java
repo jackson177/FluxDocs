@@ -43,7 +43,12 @@ final class FluxNativeChrome {
     private final Map<String,ImageButton> icons = new HashMap<>();
     private TextView title, subtitle, done;
     private ImageButton menu;
-    private LinearLayout toolbar;
+    private LinearLayout toolbar,cellRow;
+    private TextView cellAddress;
+    private android.widget.EditText cellInput;
+    private ImageButton cellSave,cellCancel;
+    private JSONObject cellDraft;
+    private boolean settingCell,cellDirty;
     private BottomSheetDialog sheet;
     private boolean running, nativeActive, inFlight;
     private String lastType = "", lastMode = "", currentType = "text", previousState = "";
@@ -131,12 +136,13 @@ final class FluxNativeChrome {
         row.addView(titleBox,new LinearLayout.LayoutParams(0,-1,1));
         done=text("Done",13,onPrimary,true);done.setGravity(Gravity.CENTER);done.setPadding(dp(15),0,dp(15),0);
         done.setBackground(ripple(primary,24,onPrimary));done.setContentDescription("Done editing");
-        done.setOnClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);perform("done");});
+        done.setOnClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);if(cellDirty){Toast.makeText(activity,"Save or cancel the current cell first.",Toast.LENGTH_SHORT).show();return;}perform("done");});
         LinearLayout.LayoutParams doneLP=new LinearLayout.LayoutParams(dp(76),dp(42));doneLP.setMarginStart(dp(8));row.addView(done,doneLP);
         menu=icon("menu","Menu",container,onSurface,()->{if(latest.optBoolean("wizard"))perform("closeWizard");else showMenu();});
         LinearLayout.LayoutParams menuLP=new LinearLayout.LayoutParams(dp(44),dp(44));menuLP.setMarginStart(dp(8));row.addView(menu,menuLP);
         header.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
         footer.setBackgroundColor(surface);footer.setPadding(dp(4),dp(2),dp(4),dp(3));
+        buildCellRow();
         HorizontalScrollView scroll=new HorizontalScrollView(activity);scroll.setHorizontalScrollBarEnabled(false);scroll.setFillViewport(true);scroll.setClipToPadding(false);
         toolbar=horizontal();toolbar.setGravity(Gravity.CENTER);scroll.addView(toolbar,new HorizontalScrollView.LayoutParams(-2,-1));
         footer.addView(scroll,new LinearLayout.LayoutParams(-1,dp(67)));
@@ -161,12 +167,101 @@ final class FluxNativeChrome {
             tool("format","format","Format",this::showFormat);
             tool("insert","add","Insert",this::showInsert);
         } else {
-            if("spreadsheet".equals(type))tool("editcell","edit","Cell",()->perform("editcell"));
+            if("spreadsheet".equals(type))tool("editcell","edit","Cell",this::focusCell);
             tool("bold","bold","Bold",()->perform("bold"));tool("italic","italic","Italic",()->perform("italic"));
             tool("underline","underline","Underline",()->perform("underline"));
             tool("format","format","Format",this::showFormat);
-            tool("insert","add","Insert",this::showInsert);
+            if("text".equals(type))tool("text","edit","Text",this::showText);else tool("insert","add","Insert",this::showInsert);
         }
+    }
+
+    private void buildCellRow(){
+        cellRow=horizontal();cellRow.setPadding(dp(8),dp(4),dp(8),dp(4));
+        cellAddress=text("A1",14,onPrimaryContainer,true);cellAddress.setGravity(Gravity.CENTER);cellAddress.setBackground(rounded(primaryContainer,14));
+        cellRow.addView(cellAddress,new LinearLayout.LayoutParams(dp(52),dp(44)));
+        cellInput=new android.widget.EditText(activity);
+        cellInput.setTextSize(16);cellInput.setTextColor(onSurface);cellInput.setHintTextColor(onMuted);
+        cellInput.setHint("Cell value or formula");cellInput.setContentDescription("Cell value");
+        cellInput.setSingleLine(true);cellInput.setHorizontallyScrolling(true);
+        cellInput.setPadding(dp(12),0,dp(12),0);cellInput.setBackground(rounded(containerHigh,16));
+        cellInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        cellInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);cellInput.setSelectAllOnFocus(true);
+        cellInput.setOnFocusChangeListener((v,focused)->{
+            if(focused&&cellDraft==null){
+                JSONObject current=latest.optJSONObject("cell");
+                if(current!=null){cellDraft=current;cellDirty=false;}
+            }
+            refreshCellButtons();
+        });
+        cellInput.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){
+                if(!settingCell&&cellDraft!=null){cellDirty=!s.toString().equals(cellDraft.optString("value"));refreshCellButtons();}
+            }
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        cellInput.setOnEditorActionListener((v,action,event)->{
+            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE||(event!=null&&event.getKeyCode()==android.view.KeyEvent.KEYCODE_ENTER&&event.getAction()==android.view.KeyEvent.ACTION_UP)){
+                commitCellDraft();return true;
+            }
+            return false;
+        });
+        LinearLayout.LayoutParams field=new LinearLayout.LayoutParams(0,dp(44),1);field.setMarginStart(dp(6));cellRow.addView(cellInput,field);
+        cellSave=icon("done","Save cell",primary,onPrimary,this::commitCellDraft);LinearLayout.LayoutParams saveLp=new LinearLayout.LayoutParams(dp(42),dp(42));saveLp.setMarginStart(dp(5));cellRow.addView(cellSave,saveLp);
+        cellCancel=icon("close","Cancel cell",container,onSurface,this::cancelCellDraft);LinearLayout.LayoutParams cancelLP=new LinearLayout.LayoutParams(dp(42),dp(42));cancelLP.setMarginStart(dp(3));cellRow.addView(cellCancel,cancelLP);
+        footer.addView(cellRow,new LinearLayout.LayoutParams(-1,dp(52)));cellRow.setVisibility(View.GONE);refreshCellButtons();
+    }
+    private void refreshCellButtons(){
+        if(cellSave==null||cellCancel==null)return;
+        cellSave.setEnabled(cellDraft!=null&&cellDirty);cellSave.setAlpha(cellSave.isEnabled()?1f:.38f);
+        cellCancel.setVisibility(cellDraft!=null?View.VISIBLE:View.GONE);
+    }
+    private void updateCellRow(JSONObject cell,boolean available){
+        if(cellRow==null)return;
+        cellRow.setVisibility(available&&(cell!=null||cellDraft!=null)?View.VISIBLE:View.GONE);
+        if(!available||cell==null)return;
+        if(cellDraft==null){
+            cellAddress.setText(cell.optString("address",""));
+            String value=cell.optString("value","");
+            if(!value.equals(cellInput.getText().toString())){
+                settingCell=true;cellInput.setText(value);settingCell=false;
+            }
+        }
+        refreshCellButtons();
+    }
+    private void focusCell(){
+        JSONObject selected=latest.optJSONObject("cell");
+        if(selected==null||cellRow.getVisibility()!=View.VISIBLE){Toast.makeText(activity,"Select a single cell first.",Toast.LENGTH_SHORT).show();return;}
+        cellInput.requestFocus();cellInput.selectAll();
+        cellInput.postDelayed(()->{
+            android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            if(imm!=null)imm.showSoftInput(cellInput,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        },120);
+    }
+    private void finishCellDraft(){
+        cellDraft=null;cellDirty=false;
+        android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        if(imm!=null)imm.hideSoftInputFromWindow(cellInput.getWindowToken(),0);
+        cellInput.clearFocus();web.requestFocus();
+        updateCellRow(latest.optJSONObject("cell"),"spreadsheet".equals(currentType)&&latest.optBoolean("editing"));
+        refreshCellButtons();previousState="";
+    }
+    private void cancelCellDraft(){finishCellDraft();}
+    private void commitCellDraft(){
+        if(cellDraft==null){finishCellDraft();return;}
+        if(!cellDirty){finishCellDraft();return;}
+        String value=cellInput.getText().toString();
+        if(value.length()>32767){Toast.makeText(activity,"Cell text is too long.",Toast.LENGTH_SHORT).show();return;}
+        if(!nativeActive||!localPage())return;
+        try{
+            JSONObject request=new JSONObject();
+            request.put("address",cellDraft.optString("address"));request.put("sheet",cellDraft.optString("sheet"));
+            request.put("original",cellDraft.optString("value"));request.put("value",value);
+            web.evaluateJavascript("window.FluxNativeChrome && window.FluxNativeChrome.commitCell("+request.toString()+")",result->{
+                if("true".equals(result)){finishCellDraft();if(running){handler.removeCallbacks(tick);handler.postDelayed(tick,180);}}
+                else Toast.makeText(activity,"Cell changed or is unavailable. Reselect the original cell or cancel.",Toast.LENGTH_LONG).show();
+            });
+        }catch(Exception ignored){Toast.makeText(activity,"Could not apply this cell value.",Toast.LENGTH_SHORT).show();}
     }
     private String typeLabel(){return "spreadsheet".equals(currentType)?"Spreadsheet":"presentation".equals(currentType)?"Presentation":"Document";}
     private void applyState(JSONObject state){
@@ -182,6 +277,7 @@ final class FluxNativeChrome {
         done.setText(editing?"Done":"Back");done.setContentDescription(editing?"Done editing":"Back");
         done.setTextColor(editing?onPrimary:onSurface);done.setBackground(ripple(editing?primary:container,24,editing?onPrimary:onSurface));
         boolean wizard=state.optBoolean("wizard");
+        updateCellRow(state.optJSONObject("cell"),editing&&!wizard&&!formula&&"spreadsheet".equals(currentType));
         menu.setContentDescription(wizard?"Close menu":"Menu");
         iconArt(menu,wizard?"close":"menu",onSurface);
         footer.setVisibility(wizard?View.GONE:View.VISIBLE);
@@ -277,8 +373,10 @@ final class FluxNativeChrome {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(4);lp.bottomMargin=dp(3);content.addView(r,lp);
     }
     private void showMenu(){
+        if(cellDirty){Toast.makeText(activity,"Save or cancel the current cell first.",Toast.LENGTH_SHORT).show();return;}
         LinearLayout c=sheetContent("Editor tools",typeLabel()+" • changes stay in your editable copy");
         if(latest.optBoolean("editing")){
+            if("text".equals(currentType))row(c,"edit","Insert text","Write or paste text at the cursor",()->{if(sheet!=null){sheet.dismiss();sheet=null;}showText();});
             row(c,"format","Format","Text, alignment and more",()->{if(sheet!=null){sheet.dismiss();sheet=null;}showFormat();});
             row(c,"add","Insert","Add document elements",()->{if(sheet!=null){sheet.dismiss();sheet=null;}showInsert();});
         }
@@ -288,12 +386,14 @@ final class FluxNativeChrome {
         sheet.show();
     }
     private void showFormat(){
+        if(cellDirty){Toast.makeText(activity,"Save or cancel the current cell first.",Toast.LENGTH_SHORT).show();return;}
         LinearLayout c=sheetContent("Formatting","Applies to the current selection");
         if(!"presentation".equals(currentType)){
             row(c,"bold","Bold","Toggle bold text",()->sheetAction("bold"));
             row(c,"italic","Italic","Toggle italic text",()->sheetAction("italic"));
             row(c,"underline","Underline","Toggle underline",()->sheetAction("underline"));
         }
+        if("text".equals(currentType))row(c,"format","Paragraph styles","Body, headings and lists",()->{if(sheet!=null){sheet.dismiss();sheet=null;}showStyles();});
         row(c,"alignleft","Align left","Set paragraph or cell alignment",()->sheetAction("alignleft"));
         row(c,"aligncenter","Center","Center the selected text",()->sheetAction("aligncenter"));
         row(c,"alignright","Align right","Align selected text to the right",()->sheetAction("alignright"));
@@ -301,10 +401,50 @@ final class FluxNativeChrome {
         sheet.show();
     }
     private void showInsert(){
+        if(cellDirty){Toast.makeText(activity,"Save or cancel the current cell first.",Toast.LENGTH_SHORT).show();return;}
         LinearLayout c=sheetContent("Insert","Add content to the editable copy");
+        if("text".equals(currentType))row(c,"edit","Insert text","Compose text at the cursor",()->{if(sheet!=null){sheet.dismiss();sheet=null;}showText();});
         if("presentation".equals(currentType))row(c,"addslide","New slide","Add a slide",()->sheetAction("newslide"));
         if("spreadsheet".equals(currentType))row(c,"add","New sheet","Add a spreadsheet sheet",()->sheetAction("newsheet"));
         row(c,"table","Insert options","Tables, images, shapes and other content",()->sheetAction("insertAdvanced"));
         sheet.show();
+    }
+    private void showStyles(){
+        LinearLayout c=sheetContent("Paragraph styles","Choose a structure for the current paragraph");
+        row(c,"format","Body text","Regular paragraph",()->sheetAction("body"));
+        row(c,"format","Heading 1","Main heading",()->sheetAction("heading1"));
+        row(c,"format","Heading 2","Subheading",()->sheetAction("heading2"));
+        row(c,"format","Bulleted list","Toggle unordered list",()->sheetAction("bullets"));
+        row(c,"format","Numbered list","Toggle ordered list",()->sheetAction("numbers"));
+        sheet.show();
+    }
+    private void showText(){
+        if(!latest.optBoolean("editing")||!"text".equals(currentType))return;
+        LinearLayout c=sheetContent("Insert text","Adds text at the current cursor or replaces selected text");
+        android.widget.EditText input=new android.widget.EditText(activity);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setMinLines(3);input.setMaxLines(8);input.setGravity(Gravity.TOP|Gravity.START);
+        input.setTextSize(16);input.setTextColor(onSurface);input.setHintTextColor(onMuted);
+        input.setHint("Write or paste text…");input.setContentDescription("Text to insert");
+        input.setPadding(dp(16),dp(12),dp(16),dp(12));input.setBackground(rounded(containerHigh,20));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(12);c.addView(input,p);
+        TextView insert=text("Insert text",15,onPrimary,true);insert.setGravity(Gravity.CENTER);insert.setBackground(ripple(primary,24,onPrimary));
+        insert.setContentDescription("Insert text into document");LinearLayout.LayoutParams b=new LinearLayout.LayoutParams(-1,dp(48));c.addView(insert,b);
+        insert.setOnClickListener(v->{
+            String value=input.getText().toString();
+            if(value.isEmpty()||value.length()>32767){input.setError("Enter text to insert");return;}
+            if(sheet!=null){sheet.dismiss();sheet=null;}
+            handler.postDelayed(()->{
+                if(!nativeActive||!localPage())return;
+                web.evaluateJavascript("window.FluxNativeChrome && window.FluxNativeChrome.insertText("+JSONObject.quote(value)+")",result->{
+                    if(!"true".equals(result))Toast.makeText(activity,"Text insertion is unavailable for this selection.",Toast.LENGTH_SHORT).show();
+                });
+            },120);
+        });
+        sheet.show();input.requestFocus();
+        input.postDelayed(()->{
+            android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            if(imm!=null)imm.showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        },180);
     }
 }
