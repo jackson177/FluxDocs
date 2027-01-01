@@ -112,7 +112,8 @@ def open_doc(title):
     shot(title+"-edit")
     # Exercise the actual redesigned menu and return to the editor via
     # its real close control before checking document save/export.
-    tap("Menu",20);find("File",20);shot(title+"-menu")
+    tap("Menu",20);find("All editor tools",20);shot(title+"-native-menu")
+    tap("All editor tools",20);find("File",20);shot(title+"-menu")
     if title=="OfficeWord":
         # The real menu accessibility node retains its upstream chevron text.
         tap("Edit>",15);time.sleep(1);shot(title+"-submenu")
@@ -191,21 +192,15 @@ try:
     kind=os.environ.get("OFFICE_TEST_FORMAT","all")
     if kind in ("all","pptx"):
         open_doc("OfficeSlides")
-        # Real plus FAB center measured from signed UI screenshot (900x1920).
-        if b"mInputShown=true" in shell("dumpsys","input_method"):
-            shell("input","keyevent",4);time.sleep(2)
-        shot("slide-before-add-"+str(time.time_ns()))
-        tapxy(831,1547)
+        # The native contextual slide action operates on the real document.
+        tap("Slide",20)
         time.sleep(3);shot("slide-inserted")
         slides=close_and_export("OfficeSlides","pptx")
         assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
 
         open_doc("OfficeSlidesAgain")
-        # Real plus FAB center measured from signed UI screenshot (900x1920).
-        if b"mInputShown=true" in shell("dumpsys","input_method"):
-            shell("input","keyevent",4);time.sleep(2)
-        shot("slide-before-add-"+str(time.time_ns()))
-        tapxy(831,1547)
+        # The native contextual slide action operates on the real document.
+        tap("Slide",20)
         time.sleep(3);shot("slide-inserted-again")
         slides=close_and_export("OfficeSlidesAgain","pptx")
         assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
@@ -213,17 +208,10 @@ try:
 
     if kind in ("all","xlsx"):
         open_doc("OfficeSheet")
-        # The v7 signed screenshot shows A1 selected and the keyboard hidden.
-        # Select A1 through the actual grid, dismiss keyboard if opened, then
-        # tap the real visible formula field at its measured non-IME position.
-        tapxy(210,300)
-        if b"mInputShown=true" in shell("dumpsys","input_method"):
-            shell("input","keyevent",4);time.sleep(2)
-        shot("sheet-before-formula")
-        tapxy(600,1608)
+        # The fixture initially selects A1; native Cell action opens the real
+        # upstream formula input and IME. Require actual Accept action.
+        tap("Cell",20)
         time.sleep(2);shot("sheet-formula-focus")
-        # Require true formula editing (the visible Accept action), not a
-        # keyboard opened by a stray grid tap or the Delete Contents wizard.
         find("Accept",20)
         time.sleep(.7)
         shell("input","keyevent","KEYCODE_MOVE_END");shell("input","keyevent","KEYCODE_DEL")
@@ -239,11 +227,17 @@ try:
 
     if kind in ("all","docx"):
         open_doc("OfficeWord")
+        # Validate a native formatting bottom sheet and real engine command.
+        tap("Format",20);find("Formatting",15);shot("word-native-format")
+        tap("Center",15);time.sleep(1)
         # Tap the real document canvas, then type through Android keyboard input.
         tapxy(440,600);shell("input","keyevent","KEYCODE_MOVE_END");shell("input","text","%sFluxSigned")
         time.sleep(2);shot("word-typed")
         word=close_and_export("OfficeWord","docx")
-        assert any("FluxSigned" in p.text for p in Document(word).paragraphs),"Word content was not edited/saved"
+        paragraphs=Document(word).paragraphs
+        assert any("FluxSigned" in p.text for p in paragraphs),"Word content was not edited/saved"
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        assert any(p.alignment==WD_ALIGN_PARAGRAPH.CENTER for p in paragraphs),"Native Center formatting action did not reach engine"
 
 
     for n,original in source.items():

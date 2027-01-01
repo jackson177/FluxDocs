@@ -60,7 +60,7 @@ internal fun officeStatus(context:Context):OfficeAddonStatus{
             OfficeAddonStatus.WRONG_SIGNATURE
         else {
             @Suppress("DEPRECATION") val version=info.versionCode
-            if(version<8 || !runCatching{context.packageManager.getActivityInfo(ComponentName(packageName,"org.libreoffice.androidlib.FluxOfficeActivity"),0)}.isSuccess)
+            if(version<9 || !runCatching{context.packageManager.getActivityInfo(ComponentName(packageName,"org.libreoffice.androidlib.FluxOfficeActivity"),0)}.isSuccess)
                 OfficeAddonStatus.INCOMPATIBLE else OfficeAddonStatus.TRUSTED
         }
     }catch(_:PackageManager.NameNotFoundException){OfficeAddonStatus.NOT_INSTALLED}

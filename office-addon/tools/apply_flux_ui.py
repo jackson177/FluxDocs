@@ -80,6 +80,44 @@ def apply(output):
               '        // load the page\n'
               '        mWebView.loadUrl(finalUrlToLoad);')
     text = replace_once(text, '        // load the page\n        mWebView.loadUrl(finalUrlToLoad);', inject)
+
+    # The new editor chrome is actual Android layout, with the original
+    # COWebView as a weighted child. Inset the whole native root, not only
+    # the web surface, so the contextual bar stays above the keyboard.
+    text = replace_once(text, "        setContentView(R.layout.lolib_activity_main);",
+                        "        setContentView(R.layout.flux_native_editor);")
+    text = replace_once(text, "    private volatile COWebView mWebView = null;",
+                        "    private volatile COWebView mWebView = null;\n    private FluxNativeChrome mFluxChrome;")
+    text = replace_once(text, "            mWebView = (COWebView) findViewById(R.id.browser);",
+                        "            mWebView = (COWebView) findViewById(R.id.browser);\n"
+                        "            if (mFluxChrome != null) mFluxChrome.stop();\n"
+                        "            mFluxChrome = new FluxNativeChrome(this, mWebView);")
+    text = replace_once(text, "                mWebView.setOnApplyWindowInsetsListener((v, windowInsets) -> {",
+                        "                findViewById(R.id.flux_native_root).setOnApplyWindowInsetsListener((v, windowInsets) -> {")
+    inset_old = """                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+                    if (mlp.leftMargin != insets.left || mlp.topMargin != insets.top ||
+                            mlp.rightMargin != insets.right || mlp.bottomMargin != insets.bottom) {
+                        mlp.leftMargin = insets.left;
+                        mlp.topMargin = insets.top;
+                        mlp.rightMargin = insets.right;
+                        mlp.bottomMargin = insets.bottom;
+                        v.setLayoutParams(mlp);
+                    }"""
+    inset_new = """                    if (v.getPaddingLeft() != insets.left || v.getPaddingTop() != insets.top ||
+                            v.getPaddingRight() != insets.right || v.getPaddingBottom() != insets.bottom) {
+                        v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                    }"""
+    text = replace_once(text, inset_old, inset_new)
+    text = replace_once(text, "                mWebView.requestApplyInsets();",
+                        "                findViewById(R.id.flux_native_root).requestApplyInsets();")
+    text = replace_once(text, "        mWebView.loadUrl(finalUrlToLoad);",
+                        "        mWebView.loadUrl(finalUrlToLoad);\n        if (mFluxChrome != null) mFluxChrome.start();")
+    text = replace_once(text, "        super.onResume();",
+                        "        super.onResume();\n        if (mFluxChrome != null) mFluxChrome.start();")
+    text = replace_once(text, "    protected void onPause() {",
+                        "    protected void onPause() {\n        if (mFluxChrome != null) mFluxChrome.stop();")
+    text = replace_once(text, "    protected void onDestroy() {",
+                        "    protected void onDestroy() {\n        if (mFluxChrome != null) mFluxChrome.stop();")
     lo.write_text(text)
 
 if __name__ == "__main__":

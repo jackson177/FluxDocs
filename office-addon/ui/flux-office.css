@@ -541,3 +541,18 @@ html[data-flux-office] #spreadsheet-toolbar .spreadsheet-tab-selected:not(.sprea
 
 html[data-flux-office] .flux-direct-icon {background-image:none!important;font-size:0!important;display:inline-flex;justify-content:center;align-items:center;}
 html[data-flux-office] .flux-direct-icon::before,html[data-flux-office] .flux-direct-icon::after {content:none!important;display:none!important;}
+
+/* Native Android shell owns normal editor chrome. Preserve document canvas,
+ * real formula input, sheet tabs, slide sorter and advanced web wizards.
+ * Before the explicit handshake, the full web interface remains as fallback. */
+html[data-flux-native='true'] #toolbar-wrapper.mobile .flux-editor-caption,
+html[data-flux-native='true'] #toolbar-wrapper.mobile #toolbar-row,
+html[data-flux-native='true'] #toolbar-down,
+html[data-flux-native='true'] #mobile-edit-button {display:none!important;}
+html[data-flux-native='true'] #toolbar-wrapper.mobile {padding:0!important;border:0!important;}
+html[data-flux-native='true'] #mobile-wizard.menuwizard {
+  inset:0!important;background:var(--flux-surface)!important;
+}
+html[data-flux-native='true'] #mobile-wizard.menuwizard:has(.mobile-wizard-back.close-button)::before {
+  padding:14px 18px 4px;
+}

@@ -541,6 +541,104 @@
     labelFormula();
     new MutationObserver(labelFormula).observe(formula, {childList:true,subtree:true});
   }
+
+  // Native chrome protocol. Only the local source-built editor is used.
+  // A fixed allowlist of UI actions leaves document rendering, permission,
+  // selection and saving under the upstream engine. No Android JS interface.
+  const nativeMap=()=>window.app && window.app.map;
+  const nativeDirectWait=Date.now()+15000;
+  const nativeControl=(id)=>{
+    const selector="[modelId='"+id+"'],#"+CSS.escape(id)+",#"+CSS.escape(id+"-button")+",[id^='"+id+":']";
+    for(const rootId of ["toolbar-up","toolbar-down","spreadsheet-toolbar","formulabar-row","toolbar-search"]){
+      const node=document.getElementById(rootId)?.querySelector(selector);
+      if(node)return node;
+    }
+    return document.getElementById(id);
+  };
+  const nativeTarget=(item)=>item?.matches("button,[role=button]")?item:item?.querySelector("button,[role=button]")||item;
+  const commandState=(id)=>{
+    const item=nativeControl(id),target=nativeTarget(item);
+    if(!item||!target)return {enabled:false,selected:false};
+    const disabled=item.classList.contains("disabled")||item.classList.contains("hidden")||item.getAttribute("aria-disabled")==="true"||
+      target.disabled===true||target.hasAttribute("disabled")||target.getAttribute("aria-disabled")==="true"||item.style.display==="none";
+    const selected=item.matches(".selected,.checked,[aria-pressed=true],[aria-checked=true]")||
+      target.matches(".selected,.checked,[aria-pressed=true],[aria-checked=true]")||
+      !!item.querySelector(".selected,.checked,[aria-pressed=true],[aria-checked=true]");
+    return {enabled:!disabled,selected};
+  };
+  const realClick=(id)=>{
+    const item=nativeControl(id),target=nativeTarget(item);
+    if(!target||!commandState(id).enabled)return false;
+    target.click();return true;
+  };
+  const wizardVisible=()=>!!wizard && getComputedStyle(wizard).display!=="none" && wizard.getBoundingClientRect().height>0;
+  const nativeState=()=>{
+    const map=nativeMap(),type=document.body.getAttribute("data-docType")||"";
+    const editing=back.classList.contains("editmode-on")&&!!map&&map.isEditMode();
+    const waiting=params.get("fluxDirectEdit")==="1"&&!editing&&!root.hasAttribute("data-flux-native")&&Date.now()<nativeDirectWait;
+    const ready=!!(map&&map._docLayer&&wrapper.classList.contains("mobile")&&["text","spreadsheet","presentation"].includes(type)&&!waiting);
+    const formula=type==="spreadsheet"&&editing&&!!(nativeControl("acceptformula")&&!nativeControl("acceptformula").classList.contains("hidden")&&nativeControl("acceptformula").style.display!=="none");
+    const commands={};
+    for(const id of ["undo","redo","bold","italic","underline"])commands[id]=commandState(id);
+    for(const id of ["newslide","duplicate","format","insert","editcell"])commands[id]={enabled:editing,selected:false};
+    return {ready,type,editing,formula,wizard:wizardVisible(),commands};
+  };
+  const formatCommand=(map,action,type)=>{
+    const command={
+      bold:".uno:Bold",italic:".uno:Italic",underline:".uno:Underline",
+      alignleft:type==="spreadsheet"?".uno:AlignLeft":".uno:LeftPara",
+      aligncenter:type==="spreadsheet"?".uno:AlignHorizontalCenter":".uno:CenterPara",
+      alignright:type==="spreadsheet"?".uno:AlignRight":".uno:RightPara",
+      newslide:".uno:InsertPage",duplicate:".uno:DuplicatePage"
+    }[action];
+    if(!command||!map.isEditMode()||(window.app.isReadOnly&&window.app.isReadOnly()))return false;
+    map.sendUnoCommand(command);return true;
+  };
+  window.FluxNativeChrome=Object.freeze({
+    state:nativeState,
+    activate:()=>{
+      if(!nativeState().ready)return false;
+      root.setAttribute("data-flux-native","true");
+      window.dispatchEvent(new Event("resize"));
+      return true;
+    },
+    perform:(action)=>{
+      const map=nativeMap(),state=nativeState();
+      if(!state.ready||!map||!root.hasAttribute("data-flux-native"))return false;
+      if(action==="done"){back.click();return true;}
+      if(action==="edit"){
+        if(state.editing||params.get("permission")!=="edit")return false;
+        edit.click();return true;
+      }
+      if(action==="menu"){
+        document.getElementById("main-menu-btn")?.click();return true;
+      }
+      if(action==="closeWizard"){
+        if(hamburger?.classList.contains("menuwizard-opened"))document.getElementById("main-menu-btn")?.click();
+        else if(state.wizard)map.fire("closemobilewizard");
+        return true;
+      }
+      if(action==="search")return realClick("showsearchbar")||realClick("search");
+      if(action==="comments")return realClick("comment_wizard");
+      if(!state.editing)return false;
+      if(action==="editcell"){
+        return state.type==="spreadsheet"&&!!map.formulabar&&!!map.formulabar.focus();
+      }
+      if(action==="accept")return realClick("acceptformula");
+      if(action==="cancel")return realClick("cancelformula");
+      if(action==="undo"||action==="redo")return realClick(action);
+      if(action==="formatAdvanced")return realClick("mobile_wizard");
+      if(action==="insertAdvanced")return realClick("insertion_mobile_wizard");
+      if(action==="newsheet")return realClick("insertsheet");
+      if(action==="newslide"||action==="duplicate"){
+        if(state.type!=="presentation")return false;
+        const id=action==="newslide"?"insertpage":"duplicatepage";return nativeControl(id)?realClick(id):formatCommand(map,action,state.type);
+      }
+      if(["bold","italic","underline"].includes(action))return nativeControl(action)?realClick(action):formatCommand(map,action,state.type);
+      if(["alignleft","aligncenter","alignright"].includes(action))return formatCommand(map,action,state.type);
+      return false;
+    }
+  });
   // The user explicitly clicked Edit in the signed base app. Use the real
   // upstream permission handler once, only after the document is ready.
   // Never keep entering edit mode after the user taps Done.
