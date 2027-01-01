@@ -4,6 +4,7 @@ The fixtures are synthetic and generated in the CI runner. No user documents
 and no external office server are involved.
 """
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -167,30 +168,63 @@ def open_doc(title,source):
     editor.enter_edit()
     return doc,editor
 
-def close_editor(editor,export_doc=None,expected=None):
+def close_editor(editor,export_doc=None):
     editor.close()
     shell("input","keyevent",4);time.sleep(3)
     start_base()
     if export_doc is not None:
-        # User-facing SAF export, not access to the private store. The saved
-        # copy must have the same bytes as the actual native editor result.
+        # Export the final native save after returning from the editor;
+        # closing can trigger a second serialization with different ZIP metadata.
         find(export_doc["title"],20)
+        current=copy_bytes(export_doc)
+        assert current.startswith(b"PK") and current!=source["OfficeWord.docx"]
+        with zipfile.ZipFile(io.BytesIO(current)) as z:
+            xml=z.read("word/document.xml")
+            assert b"Editable native paragraph" in xml and b"<w:b" in xml
         tap("Save a copy")
+        # Explicitly choose Downloads and a simple unique filename rather
+        # than guessing a provider-generated name or accepting another folder.
         try:
             tap("Show roots",5)
         except AssertionError:
             try:tap("Open from",5)
             except AssertionError:pass
-        try:tap("Downloads",8)
-        except AssertionError:pass
+        tap("Downloads",15)
+        find("Downloads",15)
+        picker_nodes=nodes()
+        fields=[n for n in picker_nodes if n.get("class")=="android.widget.EditText"]
+        assert len(fields)==1,[(n.get("text"),n.get("resource-id")) for n in picker_nodes]
+        a,b,c,d=map(int,re.findall(r"\d+",fields[0].get("bounds")))
+        shell("input","tap",(a+c)//2,(b+d)//2)
+        shell("input","keyevent","KEYCODE_MOVE_END")
+        for _ in range(len(fields[0].get("text",""))+2):shell("input","keyevent","KEYCODE_DEL")
+        shell("input","text","FluxOfficeExport.docx")
+        shell("input","keyevent",4)
+        shot("office-export-picker")
         tap("SAVE")
-        exported="/sdcard/Download/"+export_doc["title"]+"."+export_doc["type"]
+        exported="/sdcard/Download/FluxOfficeExport.docx"
+        local_export=pathlib.Path("verified-export.docx")
+        last_error=""
         for _ in range(30):
             try:
-                if adb("exec-out","cat","'"+exported+"'")==expected:break
-            except sp.CalledProcessError:pass
+                adb("pull",exported,str(local_export))
+                actual=local_export.read_bytes()
+                current=copy_bytes(export_doc)
+                if actual==current and actual.startswith(b"PK"):
+                    # Reopen the exported document, independently of its private copy.
+                    reopened=Document(local_export)
+                    with zipfile.ZipFile(local_export) as z:
+                        xml=z.read("word/document.xml")
+                        assert b"Editable native paragraph" in xml and b"<w:b" in xml
+                    assert any("Editable native paragraph" in p.text for p in reopened.paragraphs)
+                    break
+                last_error=f"actual={len(actual)}/{hashlib.sha256(actual).hexdigest()}, private={len(current)}/{hashlib.sha256(current).hexdigest()}"
+            except (sp.CalledProcessError,OSError) as exc:last_error=str(exc)
             time.sleep(1)
-        else:raise AssertionError("SAF exported Office file differs from native editor save")
+        else:
+            print("Downloads contents:",shell("ls","-la","/sdcard/Download").decode())
+            print("Final picker/UI:",[(n.get("text"),n.get("content-desc")) for n in nodes() if n.get("text") or n.get("content-desc")])
+            raise AssertionError("SAF exported Office file differs from native editor save: "+last_error)
         shot("office-exported")
     # Close the base Office panel to return to the library for the next file.
     try:tap("Back",10)
@@ -224,7 +258,7 @@ try:
     with zipfile.ZipFile("edited-docx.docx") as z:
         xml=z.read("word/document.xml")
         assert b"Editable native paragraph" in xml and b"<w:b" in xml,xml[:1200]
-    shot("word-formatted");close_editor(editor,doc,edited)
+    shot("word-formatted");close_editor(editor,doc)
     # Calc: actual native cell entry and formula recalculation, not an XML stub.
     doc,editor=open_doc("OfficeSheet",source["OfficeSheet.xlsx"])
     shot("excel-native")
