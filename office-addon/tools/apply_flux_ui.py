@@ -18,6 +18,9 @@ def apply(output):
     dist = output / "assets/dist"
     for name in ("flux-office.css", "flux-office.js"):
         shutil.copyfile(ROOT / "ui" / name, dist / name)
+    shutil.copyfile(ROOT / "ui" / "MATERIAL-ICONS-LICENSE.txt", output / "assets/MATERIAL-ICONS-LICENSE.txt")
+    with (output / "assets/notice.txt").open("a") as notices:
+        notices.write("\nGoogle Material Design Icons (Rounded 24px), Copyright Google LLC, Apache-2.0. Source: https://github.com/google/material-design-icons. License: MATERIAL-ICONS-LICENSE.txt.\n")
     html = dist / "cool.html"
     text = html.read_text()
     text = replace_once(text, '<link rel="stylesheet" href="branding.css" />',

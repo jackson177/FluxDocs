@@ -113,6 +113,8 @@ def open_doc(title):
     # Exercise the actual redesigned menu and return to the editor via
     # its real close control before checking document save/export.
     tap("Menu",20);find("File",20);shot(title+"-menu")
+    if title=="OfficeWord":
+        tap("Edit",15);time.sleep(1);shot(title+"-submenu")
     tap("Close menu",15);find("Done editing",20);shot(title+"-menu-closed")
 def close_and_export(title,ext):
     # The visible top-left checkmark finishes editing and commits changes.

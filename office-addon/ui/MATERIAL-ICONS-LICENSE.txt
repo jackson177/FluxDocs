@@ -1,0 +1,304 @@
+Google Material Design Icons, Material Icons Rounded (24px)
+Copyright Google LLC. Licensed under the Apache License, Version 2.0.
+Source https://github.com/google/material-design-icons
+Adapted as inline SVG with dynamic currentColor; path data preserved.
+
+undo: src/content/undo/materialiconsround/24px.svg (blob fe11204ef830cc830ffe65371a856bfec8e1dbe7)
+close: src/navigation/close/materialiconsround/24px.svg (blob 9564726c54c3b628ccf9d46f0a25bc942e49a221)
+format: src/editor/text_fields/materialiconsround/24px.svg (blob 28c8b6eef7a476a24d4f220624d6e46553fa950c)
+redo: src/content/redo/materialiconsround/24px.svg (blob c14005d37dcdc1413a4d1357c416ece21412a51e)
+back: src/navigation/arrow_back/materialiconsround/24px.svg (blob a57617d3dd976c2627ea2c436065c4d914d9e456)
+done: src/navigation/check/materialiconsround/24px.svg (blob 2e61007b65106eae665e461e58549fabe1cdcba9)
+add: src/content/add/materialiconsround/24px.svg (blob 8e7ebc7483a984c5a39a32067e83956cfdc19d46)
+menu: src/navigation/menu/materialiconsround/24px.svg (blob 04594d85061c0b2ceda369dd70be550632e16ac7)
+addslide: src/content/add_box/materialiconsround/24px.svg (blob 6fadc5309b09ac1560f25adfa42e9ace79e07936)
+comment: src/communication/comment/materialiconsround/24px.svg (blob e3ff3feffd1834ab2fa659a12c450f524c01cea7)
+search: src/action/search/materialiconsround/24px.svg (blob ec974250e286a3a1c98d107a0c7a15e7909c67d1)
+play: src/av/play_arrow/materialiconsround/24px.svg (blob 1ef5f42ec0c7bca399d6b10b28da2b69a8c36542)
+underline: src/editor/format_underlined/materialiconsround/24px.svg (blob aa52cc8bb57e0b05fc9ebcc7483e9cc08a230fc9)
+bold: src/editor/format_bold/materialiconsround/24px.svg (blob bd0a692ffbf2bda270d28e190262ae0406d97136)
+italic: src/editor/format_italic/materialiconsround/24px.svg (blob 34ba8c9f67772258e77446a1ba6b4f4742beeaa4)
+view: src/action/visibility/materialiconsround/24px.svg (blob 45b08d9832cd7975fbfd37883ed173d1ecbe6ef8)
+track: src/action/history/materialiconsround/24px.svg (blob 36f795956074959f00be7023fa9fbfccd7699532)
+accessibility: src/action/accessibility_new/materialiconsround/24px.svg (blob 70fc7f95cabcd1b363ecfe5bd61d3e56e32b8c27)
+file: src/editor/insert_drive_file/materialiconsround/24px.svg (blob 7edaefbf742cc87d2ee365e4ffc3cb1193bc1318)
+duplicate: src/content/content_copy/materialiconsround/24px.svg (blob b4536dfc319279ca4ae3f46a400884704876bd78)
+delete: src/action/delete/materialiconsround/24px.svg (blob abf650c16ff4a7af3f1056819bbec1f60c6d04ac)
+edit: src/image/edit/materialiconsround/24px.svg (blob 9c51aeddfc4075452d1dadf9e28f7c5885f26757)
+aligncenter: src/editor/format_align_center/materialiconsround/24px.svg (blob 1decfe4949296867aba4cf1f645f41d5a1d578e3)
+alignleft: src/editor/format_align_left/materialiconsround/24px.svg (blob 2bafeb3ccd7432469133437ce71c247077588cd5)
+table: src/editor/table_chart/materialiconsround/24px.svg (blob f0f82dfe5da9f5d2e6f50b46bd0d4b822d2cca50)
+arrow: src/navigation/chevron_right/materialiconsround/24px.svg (blob 856840c5cbf5deac85aa0b14f722ca704ffabccb)
+alignjustify: src/editor/format_align_justify/materialiconsround/24px.svg (blob 0b8e2a9adc8666e0d787c8fae86cd31640e39d63)
+count: src/editor/format_list_numbered/materialiconsround/24px.svg (blob 182e92413ac4989e75094219ddad3b771065d969)
+alignright: src/editor/format_align_right/materialiconsround/24px.svg (blob 9630add5b2931854ba82ccda53cd32aee1ee356f)
+check: src/navigation/check/materialiconsround/24px.svg (blob 2e61007b65106eae665e461e58549fabe1cdcba9)
+fontcolor: src/editor/format_color_text/materialiconsround/24px.svg (blob 098fa6a577093977e50203432758fba3454976c6)
+function: src/editor/functions/materialiconsround/24px.svg (blob 10a3c5c237ba28477e7e189665790a6c3b96a1e9)
+size: src/editor/format_size/materialiconsround/24px.svg (blob 512c338ff0c283f7b2410c8f6bbb499a4130ba4a)
+border: src/editor/border_all/materialiconsround/24px.svg (blob 5dbc49297c070f221f8dac64678f2a104ae00b83)
+highlight: src/editor/format_color_fill/materialiconsround/24px.svg (blob 3aeae276772aa85e6069425e750353f4a57196a1)
+indent: src/editor/format_indent_increase/materialiconsround/24px.svg (blob c8ab1d43c94a875ce3bff85461c03ccbd3252120)
+bullets: src/editor/format_list_bulleted/materialiconsround/24px.svg (blob 256b79552690022ed56a78136a0bb74fc590d7c3)
+numbers: src/editor/format_list_numbered/materialiconsround/24px.svg (blob 182e92413ac4989e75094219ddad3b771065d969)
+strikethrough: src/editor/format_strikethrough/materialiconsround/24px.svg (blob 8b6de3ada4c0b034ae3574b2813f154268c28a9e)
+outdent: src/editor/format_indent_decrease/materialiconsround/24px.svg (blob 97ed52d5d7ebf27fafdea0ddf45eb5fe0452e977)
+settings: src/action/settings/materialiconsround/24px.svg (blob 683cc77db6af158896928e0879a8f9f7f7794f71)
+clear: src/editor/format_clear/materialiconsround/24px.svg (blob 851a8a56d0c1002c50caf09b6fb9fac4fa9ad0c7)
+page: src/action/description/materialiconsround/24px.svg (blob 13133df5832923c7f62b5e506c0ee036dd8f9cff)
+slides: src/image/slideshow/materialiconsround/24px.svg (blob decc2b8f60aea582f64175ce4f669ffaeeb33952)
+paste: src/content/content_paste/materialiconsround/24px.svg (blob 40f15e84f7aa738f4b336694b813b1577f77620f)
+unlink: src/content/link_off/materialiconsround/24px.svg (blob 087523032a312ae1e85cb67e8a7e2dad89df52bb)
+print: src/action/print/materialiconsround/24px.svg (blob b6e365d8bcaad03f9c8d2837b98e8f678d86b64c)
+share: src/social/share/materialiconsround/24px.svg (blob adf26c5c36514c9ca5b5f1822611497b828b1309)
+download: src/file/file_download/materialiconsround/24px.svg (blob 4301086faaf70cd693b0d272453d99e80f1a7fd8)
+cut: src/content/content_cut/materialiconsround/24px.svg (blob 2088b822ca135846f462966eaa69d74db663b32c)
+selectall: src/content/select_all/materialiconsround/24px.svg (blob 0dcd65016b935c325a3b20ef2b6ad201403f9e92)
+save: src/content/save/materialiconsround/24px.svg (blob d1efab5596bbf9816fab5f61aa13d3cbdcaee1f9)
+link: src/content/link/materialiconsround/24px.svg (blob b2f16dd8007f7a218ddac126021aa8b2264e8788)
+copy: src/content/content_copy/materialiconsround/24px.svg (blob b4536dfc319279ca4ae3f46a400884704876bd78)
+wrap: src/editor/wrap_text/materialiconsround/24px.svg (blob 052949d2230bf6c413232cce88375d9ca64ea697)
+chart: src/editor/insert_chart/materialiconsround/24px.svg (blob 6d8f7de4b8849abf12f46fa8da12cfeea741f233)
+sort: src/content/sort/materialiconsround/24px.svg (blob c23b69b60f5a66007bfbf2e0529cb77bc14877d8)
+replace: src/action/find_replace/materialiconsround/24px.svg (blob 9e3f76579fa21f5f548c6ad19a8de2d18c487dd7)
+verticaltop: src/editor/vertical_align_top/materialiconsround/24px.svg (blob 5ce0382bdb98423c61a304c7788fe0e6937d0d2d)
+filter: src/content/filter_list/materialiconsround/24px.svg (blob 173e842a8a8927409138cf8a78878c9e14971ed5)
+merge: src/editor/merge_type/materialiconsround/24px.svg (blob 644068bcfe72605be839575999ed1fc9839b0b8e)
+image: src/image/image/materialiconsround/24px.svg (blob 69b64e2ed3c31126da8a338a2dd9e2188e3b558e)
+verticalbottom: src/editor/vertical_align_bottom/materialiconsround/24px.svg (blob 5a9e26f59b881b365c34f2f42841d80bc075e7a4)
+verticalcenter: src/editor/vertical_align_center/materialiconsround/24px.svg (blob ba3f5f9c5c7fe337b7f9d8865b8acb85e8c8c02b)
+text: src/editor/text_fields/materialiconsround/24px.svg (blob 28c8b6eef7a476a24d4f220624d6e46553fa950c)
+spellcheck: src/action/spellcheck/materialiconsround/24px.svg (blob b7092bb57b3d52cc6ef024d0fd84cebee8f1878f)
+linespacing: src/editor/format_line_spacing/materialiconsround/24px.svg (blob d10bfc29c8d395926477dfabca3786a03433fd71)
+zoomout: src/action/zoom_out/materialiconsround/24px.svg (blob cb3880d9a3c78a794037a0711a12f246885ea2d1)
+fullscreen: src/navigation/fullscreen/materialiconsround/24px.svg (blob ade7e9d7c8b6940d34f3fdefc76431bfb101a6c3)
+title: src/editor/title/materialiconsround/24px.svg (blob c0d7b2692a57e485e2cb01481b8136fc81682d4a)
+pdf: src/image/picture_as_pdf/materialiconsround/24px.svg (blob cbfe9b19c4cfbd6eab303129861121aeea5a2c6d)
+rotate: src/device/screen_rotation/materialiconsround/24px.svg (blob f422b3f143af92eb5faa6d673683a1ed7822a062)
+zoomin: src/action/zoom_in/materialiconsround/24px.svg (blob a2b0455cc7a20095d886a2176fd05a39e11ac268)
+more: src/navigation/more_vert/materialiconsround/24px.svg (blob 49c84995b61b72f561aa7511d30865de31fd04b0)
+percent: src/action/percent/materialiconsround/24px.svg (blob 19a8ea8aaeec0b0869bc2b957f7c2624a7a14ff4)
+up: src/hardware/keyboard_arrow_up/materialiconsround/24px.svg (blob 901565f386ee3eba9a1b41f4b45cac67e4e12f9e)
+currency: src/editor/attach_money/materialiconsround/24px.svg (blob 6c2a8188a6450e0974441f0a532c84166df63d8f)
+grid: src/image/grid_on/materialiconsround/24px.svg (blob 40fc2d246bc7fdb3d3e8fb8562dac5672d512046)
+list: src/action/view_list/materialiconsround/24px.svg (blob b5c66075f5b7fef7f48dcb6a81ee4eb29d4bb65d)
+keyboard: src/hardware/keyboard/materialiconsround/24px.svg (blob 3167cb0de11d28422078137d55801d7e6499b28d)
+addcircle: src/content/add_circle/materialiconsround/24px.svg (blob 7dba43dd6f9c33fd25b909a84afe54175b8f5978)
+down: src/hardware/keyboard_arrow_down/materialiconsround/24px.svg (blob 4a3488da5fbf8522a8b44fe4e23f0d469bda8f4e)
+bordertop: src/editor/border_top/materialiconsround/24px.svg (blob d49643539d2583f44fb9314de94210b4c769f153)
+right: src/hardware/keyboard_arrow_right/materialiconsround/24px.svg (blob 3a7e3bee03649695e9ff9b6c2c962329143baa50)
+mergecells: src/editor/merge_type/materialiconsround/24px.svg (blob 644068bcfe72605be839575999ed1fc9839b0b8e)
+borderbottom: src/editor/border_bottom/materialiconsround/24px.svg (blob c96c5e5de4e90f055617a2b58c8e4239a7432d41)
+bordernone: src/editor/border_clear/materialiconsround/24px.svg (blob b99928f925ca36cfdc79f92a82c6c47c0b870363)
+borderright: src/editor/border_right/materialiconsround/24px.svg (blob 73af7c91db7d8fd53b525cfaf5aa704ffb2dbeb9)
+borderleft: src/editor/border_left/materialiconsround/24px.svg (blob 166bb79c51747d1459d8794f141a58749fd3e436)
+borderoutside: src/editor/border_outer/materialiconsround/24px.svg (blob 9e0340bf3f912c08b8d1e0aff469ddaaece1fcd2)
+left: src/hardware/keyboard_arrow_left/materialiconsround/24px.svg (blob 9cf60b04c778f0a0d42ae7b0ad218f3fe37da9bc)
+checkmark: src/navigation/check/materialiconsround/24px.svg (blob 2e61007b65106eae665e461e58549fabe1cdcba9)
+outline: src/editor/format_list_bulleted/materialiconsround/24px.svg (blob 256b79552690022ed56a78136a0bb74fc590d7c3)
+remove: src/content/remove/materialiconsround/24px.svg (blob eb43eff730b6ff82c7e43f06403e4a6ff09aafef)
+formatclear: src/editor/format_clear/materialiconsround/24px.svg (blob 851a8a56d0c1002c50caf09b6fb9fac4fa9ad0c7)
+picture: src/image/photo/materialiconsround/24px.svg (blob 69b64e2ed3c31126da8a338a2dd9e2188e3b558e)
+
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.

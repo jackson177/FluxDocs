@@ -1,8 +1,5 @@
 name: Retest signed Flux Docs Expressive editor
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/office-ui-retest.yml']
   workflow_dispatch:
 permissions:
   contents: read
