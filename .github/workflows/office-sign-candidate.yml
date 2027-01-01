@@ -90,9 +90,12 @@ jobs:
           umask 077
           key="$RUNNER_TEMP/flux-signing.jks"
           trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+          : "${KEYSTORE_BASE64:?Missing KEYSTORE_BASE64}" "${KEYSTORE_PASSWORD:?Missing KEYSTORE_PASSWORD}"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$key"
+          opts=()
+          if [[ -n "$KEY_ALIAS" ]]; then opts+=(--ks-key-alias "$KEY_ALIAS"); fi
+          if [[ -n "$KEY_PASSWORD" ]]; then opts+=(--key-pass env:KEY_PASSWORD); fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$key" --ks-pass env:KEYSTORE_PASSWORD "${opts[@]}" \
             --out candidate/FluxDocs-Office-1.2.0-arm64-v8a.apk addon-aligned.apk
       - name: Verify production signing, versions and package boundary
         run: |
