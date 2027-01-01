@@ -171,6 +171,7 @@ try:
     print("Runtime ABI",shell("getprop","ro.product.cpu.abilist").decode().strip(),"page size",shell("getconf","PAGE_SIZE").decode().strip())
     source=make_fixtures()
     source["OfficeSlidesAgain.pptx"]=source["OfficeSlides.pptx"]
+    pathlib.Path("OfficeSlidesAgain.pptx").write_bytes(source["OfficeSlidesAgain.pptx"])
     for n in source:adb("push",n,"/sdcard/Download/"+n)
     shell("svc","wifi","disable");shell("svc","data","disable")
     shell("appops","set","--uid",PKG,"MANAGE_EXTERNAL_STORAGE","allow")
