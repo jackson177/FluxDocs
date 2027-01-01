@@ -2,7 +2,7 @@ name: Flux Docs Office prototype
 on:
   push:
     branches: [main, office-prototype]
-    paths-ignore: ["README.md", "docs/**", ".github/workflows/publish-docs.yml"]
+    paths-ignore: ["README.md", "docs/**", ".github/workflows/publish-docs.yml", ".github/workflows/office-source-release.yml", "office-addon/tools/build_source_engine.sh"]
   workflow_dispatch:
 permissions:
   contents: read

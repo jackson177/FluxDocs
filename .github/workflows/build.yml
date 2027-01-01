@@ -2,7 +2,7 @@ name: Flux Docs Android
 on:
   push:
     branches: [main]
-    paths-ignore: ['README.md', 'docs/**', '.github/workflows/publish-docs.yml', '.github/workflows/office-prototype.yml', 'office-addon/**', 'smoke_office_engine.py']
+    paths-ignore: ['README.md', 'docs/**', '.github/workflows/publish-docs.yml', '.github/workflows/office-prototype.yml', 'office-addon/**', 'smoke_office_engine.py', '.github/workflows/office-source-release.yml']
   workflow_dispatch:
 permissions:
   contents: read

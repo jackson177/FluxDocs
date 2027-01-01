@@ -183,7 +183,7 @@ def close_editor(editor,export_doc=None,expected=None):
             except AssertionError:pass
         try:tap("Downloads",8)
         except AssertionError:pass
-        tap("Save")
+        tap("SAVE")
         exported="/sdcard/Download/"+export_doc["title"]+"."+export_doc["type"]
         for _ in range(30):
             try:
