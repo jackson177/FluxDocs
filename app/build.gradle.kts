@@ -12,7 +12,7 @@ android {
         applicationId = "com.flux.docs"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
+        versionCode = 7
         versionName = "1.2.0"
     }
     buildTypes { debug { applicationIdSuffix = ".preview" } }

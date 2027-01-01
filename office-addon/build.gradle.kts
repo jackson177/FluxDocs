@@ -9,7 +9,7 @@ android {
         applicationId = "com.flux.docs.office"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
+        versionCode = 7
         versionName = "1.2.0"
         manifestPlaceholders["callerPermission"] = "com.flux.docs.permission.OFFICE_EDIT"
         resValue("string", "app_name", "Flux Docs Office")

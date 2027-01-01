@@ -301,3 +301,147 @@ html[data-flux-office] .context-menu-list {border-radius:22px;overflow:hidden;}
 html[data-flux-office] .ui-overflow-group-popup {border-radius:20px;}
 html[data-flux-office] :is(#toolbar-up,#toolbar-down) button:active {transform:scale(.95);}
 @media(prefers-reduced-motion:reduce) {html[data-flux-office] #mobile-edit-button {transition:none;}}
+
+/* Flux Expressive v2: compact touch targets, coordinated app-color chrome,
+ * separate document canvas; the real LibreOffice actions are kept intact. */
+html[data-flux-office] #toolbar-wrapper.mobile #toolbar-row {
+  padding: 3px 8px 5px; height:48px !important; min-height:48px; gap:3px;
+}
+html[data-flux-office] .flux-editor-caption {
+  min-height:32px; padding:5px 14px 3px; font-size:15px; font-weight:600;
+}
+html[data-flux-office] .flux-mode-label { padding:5px 10px; font-weight:600; }
+html[data-flux-office] #toolbar-row > .ui-spacer { flex:0 0 0 !important; width:0!important; min-width:0!important; margin:0!important; padding:0!important; }
+html[data-flux-office] #toolbar-up {
+  flex:1 1 0%; width:0; min-width:0; max-width:100%;
+}
+html[data-flux-office] #toolbar-up > .root-container,
+html[data-flux-office] #toolbar-up .ui-toolbar {width:100%; max-width:100%; min-width:0;}
+html[data-flux-office] #toolbar-up .ui-scroll-wrapper {max-width:100%; box-sizing:border-box;}
+html[data-flux-office] #toolbar-up :is([id^='before-permissionmode'],[id^='after-permissionmode'],[id^='before-PermissionMode'],[id^='after-PermissionMode']) {flex:0 0 0!important; min-width:0!important; margin:0!important;}
+html[data-flux-office] #toolbar-mobile-back,
+html[data-flux-office] #toolbar-hamburger {
+  height:40px!important; width:40px!important; min-width:40px; border-radius:15px;
+  flex:0 0 40px; margin:0!important; padding:0!important;
+}
+html[data-flux-office] #toolbar-mobile-back.editmode-on {
+  width:70px!important; min-width:70px; flex:0 0 70px;
+  background:var(--flux-primary)!important; color:var(--flux-on-primary)!important;
+  border-radius:20px; gap:4px;
+}
+html[data-flux-office] #toolbar-mobile-back::before {display:none!important;}
+html[data-flux-office] #toolbar-mobile-back .flux-icon {width:19px;height:19px;}
+html[data-flux-office] #toolbar-hamburger .main-menu-btn {
+  position:relative; width:40px!important;height:40px!important;
+  padding:0!important; display:grid!important; place-items:center;
+}
+html[data-flux-office] #toolbar-hamburger .main-menu-btn-icon {visibility:hidden;}
+html[data-flux-office] #toolbar-hamburger.menuwizard-opened {background:var(--flux-primary-container)!important;color:var(--flux-on-primary-container)!important;border-radius:20px!important;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) {--btn-size:38px;--btn-padding:6px;--btn-img-size:21px;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-toolbar:not(.ui-overflow-group-popup) > div > div {
+  padding-inline:0; gap:2px;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.unotoolbutton,.menubutton,.ui-pushbutton):not(.hidden):not(.notebookbar) {
+  min-width:38px; min-height:40px; margin:0!important; border-radius:11px;
+  background:var(--flux-container);
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.unotoolbutton,.menubutton) button {
+  min-width:36px; min-height:38px; border-radius:11px; padding:5px;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.unotoolbutton,.menubutton) :is(img,.w2ui-icon) {
+  max-width:21px; max-height:21px; object-fit:contain;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.selected,.checked,[aria-pressed='true'],[aria-checked='true']) {
+  border-radius:14px; background:var(--flux-primary-container)!important; color:var(--flux-on-primary-container)!important;
+}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) :is(.disabled,[disabled],[aria-disabled='true']) .flux-icon {
+  opacity:.38; color:var(--flux-on-muted);
+}
+html[data-flux-office] #toolbar-down {min-height:48px;padding:4px 8px 3px;}
+html[data-flux-office] #toolbar-down :is(#bold,#italic,#underline){background:var(--flux-container-high);}
+html[data-flux-office] #toolbar-down #bold {border-radius:18px 7px 7px 18px;}
+html[data-flux-office] #toolbar-down #italic {border-radius:7px;}
+html[data-flux-office] #toolbar-down #underline {border-radius:7px 18px 18px 7px;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-separator {margin:0 2px!important;opacity:.28;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-scroll-right,
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-scroll-left {background:transparent!important;border:0!important;}
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-scroll-right::before,
+html[data-flux-office] :is(#toolbar-up,#toolbar-down) .ui-scroll-left::before {border-color:var(--flux-on-muted)!important;}
+html[data-flux-office] .flux-icon {
+  display:inline-block; width:22px;height:22px; vertical-align:middle;
+  flex:0 0 auto; pointer-events:none; color:inherit;
+}
+html[data-flux-office] .flux-original-icon {display:none!important;}
+html[data-flux-office] #mobile-edit-button-image {background:none!important;mask:none!important;display:grid;place-items:center;}
+html[data-flux-office] #mobile-edit-button {border-radius:24px;}
+html[data-flux-office] #formulabar-row {padding:5px 8px;gap:5px;grid-template-columns:minmax(65px,84px) minmax(0,1fr);}
+html[data-flux-office] #formulabar:not(.expanded) #formulabar-toolbox,
+html[data-flux-office] #formulabar:not(.expanded) > .root-container > .formulabar {grid-template-rows:40px;}
+html[data-flux-office] #addressInput :is(input,button) {min-height:38px;font-size:14px;border-radius:12px;background:var(--flux-container-high);}
+html[data-flux-office] #sc_input_window.formulabar {border-radius:12px 4px 4px 12px;border-color:var(--flux-outline);}
+html[data-flux-office] #expand.formulabar {height:40px!important;min-width:32px;border-radius:4px 12px 12px 4px!important;}
+html[data-flux-office] #formulabar :is(img,.w2ui-icon) {filter:grayscale(1);}
+html[data-flux-office] #spreadsheet-toolbar {min-height:42px;height:42px;padding:2px 8px;}
+html[data-flux-office] .spreadsheet-tabs-container {height:40px;}
+html[data-flux-office] .spreadsheet-tab:not(.spreadsheet-tab-colored) {min-height:34px; padding:6px 12px!important; border-radius:17px; border-color:transparent!important;}
+html[data-flux-office] #spreadsheet-toolbar :is(button,.unotoolbutton) {border-radius:12px;color:var(--flux-on-surface);}
+html[data-flux-office] #spreadsheet-toolbar .spreadsheet-tab-selected:not(.spreadsheet-tab-colored) {background:var(--flux-primary-container)!important;color:var(--flux-on-primary-container)!important;}
+/* Real mobile wizard and its menu, nested settings and actions; no imitation
+ * controls. Inherit all dynamic colors from the same Android ColorScheme. */
+html[data-flux-office] #mobile-wizard {
+  background:var(--flux-surface)!important; color:var(--flux-on-surface)!important;
+  --color-background-lighter:var(--flux-container);
+  --color-background-dark:var(--flux-container-high);
+  --color-background-darker:var(--flux-container-high);
+  --color-main-text:var(--flux-on-surface);
+  --color-text-light:var(--flux-on-muted);
+  --color-border:var(--flux-outline);
+  box-shadow:none!important; scrollbar-width:none;
+}
+html[data-flux-office] #mobile-wizard.menuwizard #mobile-wizard-content {
+  padding:8px 12px 18px;box-sizing:border-box;background:var(--flux-surface);
+}
+html[data-flux-office] #mobile-wizard.menuwizard:has(.mobile-wizard-back.close-button)::before {
+  content:attr(data-flux-menu-title);display:block;font-size:21px;font-weight:700;
+  color:var(--flux-on-surface);padding:18px 18px 5px;pointer-events:none;
+}
+html[data-flux-office] #mobile-wizard .mobile-wizard-titlebar {
+  background:var(--flux-surface)!important;color:var(--flux-on-surface);
+  height:48px; border:0!important; font-weight:600; font-size:17px;
+}
+html[data-flux-office] #mobile-wizard .mobile-wizard-title {font-weight:650;font-size:17px!important;}
+html[data-flux-office] #mobile-wizard.menuwizard .ui-header.mobile-wizard,
+html[data-flux-office] #mobile-wizard.menuwizard .ui-header-openlink {
+  min-height:49px!important;height:auto!important;box-sizing:border-box;
+  width:100%!important;margin:2px 0!important;padding:6px 14px!important;
+  background:var(--flux-container)!important;color:var(--flux-on-surface)!important;
+  border:0!important;border-radius:16px;
+  font-size:15px!important;font-weight:550!important;
+}
+html[data-flux-office] #mobile-wizard.menuwizard .ui-header.mobile-wizard:active {
+  background:var(--flux-primary-container)!important;color:var(--flux-on-primary-container)!important;
+}
+html[data-flux-office] #mobile-wizard .ui-header-left {display:flex;align-items:center;gap:12px;min-width:0;}
+html[data-flux-office] #mobile-wizard .ui-header-left .menu-entry-with-icon {padding:0!important;font-size:15px!important;font-weight:550;}
+html[data-flux-office] #mobile-wizard .menu-entry-icon {width:22px!important;height:22px!important;padding:0!important;margin:0!important;filter:grayscale(1);}
+html[data-flux-office] #mobile-wizard .menu-entry-icon .flux-icon {height:22px;width:22px;}
+html[data-flux-office] #mobile-wizard .sub-menu-arrow {color:var(--flux-on-muted)!important;opacity:.85;font-size:18px!important;}
+html[data-flux-office] #mobile-wizard .menu-entry-checked {background:var(--flux-primary-container)!important;color:var(--flux-on-primary-container)!important;}
+html[data-flux-office] #mobile-wizard:not(.menuwizard):not(.popup) {
+  border-radius:24px 24px 0 0!important;border-top:1px solid var(--flux-outline);box-shadow:0 -4px 16px #0002!important;
+}
+html[data-flux-office] #mobile-wizard .ui-header.mobile-wizard,
+html[data-flux-office] #mobile-wizard :is(.ui-combobox,.spinfieldcontainer,input.ui-edit,textarea.ui-textarea) {
+  border-radius:14px; color:var(--flux-on-surface); 
+}
+html[data-flux-office] #mobile-wizard :is(button.ui-pushbutton,.ui-button-box button) {
+  background:var(--flux-container-high);color:var(--flux-on-surface);border:0;border-radius:16px;
+  min-height:40px;
+}
+html[data-flux-office] #mobile-wizard :is(.button-primary,.ui-button-primary) {background:var(--flux-primary)!important;color:var(--flux-on-primary)!important;}
+html[data-flux-office] #mobile-wizard :is(.ui-header.mobile-wizard,.mobile-wizard-titlebar,#mobile-wizard-tabs) {font-family:system-ui,Roboto,sans-serif;}
+@media(prefers-reduced-motion:reduce) {html[data-flux-office] .flux-icon {transition:none;}}
+
+html[data-flux-office] #mobile-wizard .ui-header-left > .flux-icon {color:var(--flux-on-surface);}
+html[data-flux-office] #mobile-wizard .menu-entry-checked .flux-icon {color:var(--flux-on-primary-container);}
+html[data-flux-office] #toolbar-hamburger .main-menu-btn {color:inherit;}

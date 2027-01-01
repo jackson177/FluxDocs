@@ -65,7 +65,7 @@ jobs:
           cp office-addon/build/prepared/assets/{license.html,notice.txt,flux-engine-provenance.txt} source-release/
           unzip -p source-release/office-addon-release-unsigned.apk assets/dist/cool.html | grep -F 'flux-office.css'
           unzip -p source-release/office-addon-release-unsigned.apk assets/dist/cool.html | grep -F 'flux-office.js'
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging source-release/office-addon-release-unsigned.apk | grep -F "package: name='com.flux.docs.office' versionCode='6' versionName='1.2.0'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging source-release/office-addon-release-unsigned.apk | grep -F "package: name='com.flux.docs.office' versionCode='7' versionName='1.2.0'"
           sha256sum source-release/office-addon-release-unsigned.apk
           python3 - <<'PY'
           import tempfile, pathlib, subprocess, zipfile

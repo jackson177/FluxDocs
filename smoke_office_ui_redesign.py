@@ -110,6 +110,10 @@ def open_doc(title):
     # Clicking Edit a copy should open the actual editable state directly.
     find("Done editing",45)
     shot(title+"-edit")
+    # Exercise the actual redesigned menu and return to the editor via
+    # its real close control before checking document save/export.
+    tap("Menu",20);find("File",20);shot(title+"-menu")
+    tap("Close menu",15);find("Done editing",20);shot(title+"-menu-closed")
 def close_and_export(title,ext):
     # The visible top-left checkmark finishes editing and commits changes.
     # First close any soft keyboard, then use the editor's checkmark and

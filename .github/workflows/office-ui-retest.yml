@@ -1,8 +1,5 @@
 name: Retest signed Flux Docs Expressive editor
 on:
-  push:
-    branches: [main]
-    paths: ['smoke_office_ui_redesign.py', '.github/workflows/office-ui-retest.yml']
   workflow_dispatch:
 permissions:
   contents: read
