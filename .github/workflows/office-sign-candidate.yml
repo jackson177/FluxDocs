@@ -12,7 +12,7 @@ jobs:
   candidate:
     # The source build never receives signing credentials. Only the exact
     # approved source run and known base artifacts are consumed here.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53199904277 && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 53201743087 && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,12 +27,12 @@ jobs:
             gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$sha" --arg name "$name" --arg repo "$GH_REPO" \
               '.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .name == $name and .conclusion == "success"'
           }
-          check_run 53199904277 f3357eacf8859de72216edd687d60e38b5e766f5 'Flux Docs Office Expressive UI packaging'
+          check_run 53201743087 d1e66abaa0cca0f6e61e5dddbdec0bbaef4ec4b7 'Flux Docs Office Expressive UI packaging'
           # The exact base and recovery inputs build in parallel. Wait only
           # for the already-pinned base signing job, never a mutable branch.
-          gh api "repos/$GH_REPO/actions/runs/53199904138" | jq -e --arg repo "$GH_REPO" '.head_sha == "f3357eacf8859de72216edd687d60e38b5e766f5" and .head_branch == "main" and .head_repository.full_name == $repo and .name == "Flux Docs Android"'
+          gh api "repos/$GH_REPO/actions/runs/53201743026" | jq -e --arg repo "$GH_REPO" '.head_sha == "d1e66abaa0cca0f6e61e5dddbdec0bbaef4ec4b7" and .head_branch == "main" and .head_repository.full_name == $repo and .name == "Flux Docs Android"'
           for attempt in {1..30}; do
-            result=$(gh api "repos/$GH_REPO/actions/jobs/164744420144" --jq '.conclusion // "pending"')
+            result=$(gh api "repos/$GH_REPO/actions/jobs/164750228626" --jq '.conclusion // "pending"')
             if [[ "$result" == success ]]; then break; fi
             if [[ "$result" != pending ]]; then echo "Pinned base signing job failed: $result"; exit 1; fi
             sleep 15
@@ -41,13 +41,13 @@ jobs:
           check_run 53140924122 8d85d143583c2d0060bcfffc5771b81364bd3e18 'Flux Docs Office prototype'
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53199904277
+          run-id: 53201743087
           name: Office-source-arm64-unsigned
           path: native
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53199904138
+          run-id: 53201743026
           name: FluxDocs-signed
           path: base
           github-token: ${{ github.token }}
@@ -61,12 +61,14 @@ jobs:
           grep -Fx '83914ad49fd69f354adfcf0e218f4043d199a7bd' native/engine-arm64-v8a.provenance.txt
           grep -Fx 'arm64-v8a' native/engine-arm64-v8a.provenance.txt
           grep -F 'Translations: 9e1674de372f98b545637c1deb9445cc1f1de8a9' native/engine-arm64-v8a.provenance.txt
-          for f in license.html notice.txt flux-engine-provenance.txt upstream-COPYING dependency-sha256.txt engine-download.lst; do test -s "native/$f"; done
+          for f in license.html notice.txt flux-engine-provenance.txt upstream-COPYING dependency-sha256.txt engine-download.lst MATERIAL-ICONS-LICENSE.txt; do test -s "native/$f"; done
           "$bt/aapt" dump badging "$apk" > addon-badging.txt
-          grep -F "package: name='com.flux.docs.office' versionCode='7' versionName='1.2.0'" addon-badging.txt
+          grep -F "package: name='com.flux.docs.office' versionCode='8' versionName='1.2.0'" addon-badging.txt
           grep -F "native-code: 'arm64-v8a'" addon-badging.txt
           unzip -p "$apk" assets/dist/cool.html | grep -F 'flux-office.css'
           unzip -p "$apk" assets/dist/cool.html | grep -F 'flux-office.js'
+          test -s native/MATERIAL-ICONS-LICENSE.txt
+          cmp <(unzip -p "$apk" assets/MATERIAL-ICONS-LICENSE.txt) native/MATERIAL-ICONS-LICENSE.txt
           if grep -E '^application-debuggable|^launchable-activity' addon-badging.txt; then exit 1; fi
           "$bt/aapt" dump permissions "$apk" > addon-permissions.txt
           if grep -E 'android.permission[.](INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_)' addon-permissions.txt; then exit 1; fi
@@ -119,13 +121,13 @@ jobs:
             "$bt/aapt" dump badging "$apk" > manifest.txt
             if grep -q '^application-debuggable' manifest.txt; then exit 1; fi
           done
-          "$bt/aapt" dump badging FluxDocs-1.2.0.apk | grep -F "package: name='com.flux.docs' versionCode='7' versionName='1.2.0'"
+          "$bt/aapt" dump badging FluxDocs-1.2.0.apk | grep -F "package: name='com.flux.docs' versionCode='8' versionName='1.2.0'"
           "$bt/aapt" dump xmltree FluxDocs-1.2.0.apk AndroidManifest.xml > base-manifest.txt
           grep -F 'com.flux.docs.permission.OFFICE_EDIT' base-manifest.txt
           "$bt/zipalign" -c -P 16 4 FluxDocs-Office-1.2.0-arm64-v8a.apk
           sha256sum *.apk > SHA256SUMS
           rm signer.txt manifest.txt base-manifest.txt
-          cp ../native/{engine-arm64-v8a.provenance.txt,dependency-sha256.txt,engine-download.lst,upstream-COPYING,license.html,notice.txt,flux-engine-provenance.txt} .
+          cp ../native/{engine-arm64-v8a.provenance.txt,dependency-sha256.txt,engine-download.lst,upstream-COPYING,license.html,notice.txt,flux-engine-provenance.txt,MATERIAL-ICONS-LICENSE.txt} .
       - uses: actions/upload-artifact@v4
         with:
           name: FluxDocs-1.2.0-signed-candidate
@@ -141,7 +143,7 @@ jobs:
           name: FluxDocs-1.2.0-signed-candidate
       - uses: actions/download-artifact@v4
         with:
-          run-id: 53197472995
+          run-id: 53200094781
           name: FluxDocs-1.2.0-signed-candidate
           path: previous-candidate
           github-token: ${{ github.token }}
@@ -152,7 +154,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
-          gh api "repos/$GH_REPO/actions/artifacts/18424910999" | jq -e '.digest == "sha256:ad230fdd53884968b1ccb7364e13a50279f3cacb4ce4ac1237f92cb779fff534" and .workflow_run.id == 53197472995'
+          gh api "repos/$GH_REPO/actions/artifacts/18424324575" | jq -e '.digest == "sha256:3572e73290c32ef4c2c180498d6ac23b81068cbd1c511825395906b6d030feb8" and .workflow_run.id == 53200094781'
           (cd previous-candidate && sha256sum -c SHA256SUMS)
           gh release download v1.1.1 --repo "$GH_REPO" --pattern FluxDocs-1.1.1.apk
           echo 'ae46e1b5de70b579bf58f764695c5ef6c9cf457265279b61e24d3f840b40b6c8  FluxDocs-1.1.1.apk' | sha256sum -c -
@@ -228,14 +230,18 @@ jobs:
                   except AssertionError:pass
           try:
               shell("wm","size","900x2000");shell("wm","density","360");shell("cmd","uimode","night","yes")
-              for retry in range(30):
-                  try:
-                      shell("mkdir","-p","/sdcard/Download");shell("ls","-d","/sdcard/Download");break
-                  except sp.CalledProcessError:time.sleep(2)
-              else:raise AssertionError("Emulator shared storage did not mount")
               make_pdf("UpgradeSample.pdf");make_pdf("UpgradeDevice.pdf")
-              adb("push","UpgradeSample.pdf","/sdcard/Download/UpgradeSample.pdf")
-              adb("push","UpgradeDevice.pdf","/sdcard/Download/UpgradeDevice.pdf")
+              # Wait for actual writable storage, not merely mounted paths.
+              for retry in range(45):
+                  try:
+                      shell("mkdir","-p","/sdcard/Download")
+                      for fixture in ("UpgradeSample.pdf","UpgradeDevice.pdf"):
+                          path="/sdcard/Download/"+fixture
+                          adb("push",fixture,path)
+                          assert adb("exec-out","cat",path)==pathlib.Path(fixture).read_bytes()
+                      break
+                  except (sp.CalledProcessError,AssertionError):time.sleep(2)
+              else:raise AssertionError("Emulator shared storage was never writable")
               adb("install","FluxDocs-1.1.1.apk");launch();tap("Not now")
               tap("Import document");open_picker("UpgradeSample.pdf");find("PDF page 1",45)
               tap("Bookmark page");tap("Note");tap("Note");text("Keep-me");back();tap("Save");shot("before")
@@ -250,7 +256,7 @@ jobs:
               adb("install","-r","FluxDocs-1.2.0.apk")
               adb("install","-r","FluxDocs-Office-1.2.0-arm64-v8a.apk")
               for pkg in ("com.flux.docs","com.flux.docs.office"):
-                  assert b"versionCode=7" in shell("dumpsys","package",pkg)
+                  assert b"versionCode=8" in shell("dumpsys","package",pkg)
               assert b"versionName=1.2.0" in shell("dumpsys","package","com.flux.docs")
               launch();tap_tab("Library");tap("UpgradeSample");find("PDF page 1",45)
               tap("Reader menu");tap("Bookmarks and notes");find("Bookmark · 1");find("1 · Keep-me");shot("retained");tap("Close");tap("Back")
@@ -288,7 +294,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f3357eacf8859de72216edd687d60e38b5e766f5
+          ref: d1e66abaa0cca0f6e61e5dddbdec0bbaef4ec4b7
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
