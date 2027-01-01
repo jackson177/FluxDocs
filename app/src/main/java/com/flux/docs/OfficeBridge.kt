@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -88,6 +91,7 @@ internal suspend fun editableOfficeCopy(store:DocumentStore,doc:Doc):Doc=withCon
 @Composable internal fun OfficeAddonInfo(close:()->Unit,status:OfficeAddonStatus){
     val ctx=LocalContext.current
     val debug=ctx.packageName.endsWith(".preview")
+    val arm64=android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a")
     val title=when(status){
         OfficeAddonStatus.NOT_INSTALLED->"Optional Office editor"
         OfficeAddonStatus.TRUSTED->"Office editor installed"
@@ -99,20 +103,18 @@ internal suspend fun editableOfficeCopy(store:DocumentStore,doc:Doc):Doc=withCon
             Text("Powered by Collabora Office / LibreOffice. Full document, spreadsheet and presentation editing uses a separate on-device engine.")
             Hint("The base app remains small. The add-on is much larger and needs a one-time Android installation. No account or server is needed for local editing.")
             if(status==OfficeAddonStatus.WRONG_SIGNATURE)Hint("The installed package does not have the same signing certificate as Flux Docs. It will not receive any files.")
-            if(debug&&status!=OfficeAddonStatus.TRUSTED)Hint("Prototype: install the matching debug Office add-on. No public production add-on is available yet.")
+            if(debug&&status!=OfficeAddonStatus.TRUSTED)Hint("Development build: install the matching debug Office add-on.")
+            if(!debug&&!arm64&&status!=OfficeAddonStatus.TRUSTED)Hint("The optional Office editor currently supports ARM64 Android devices. Scanning and reading remain available on this device.")
         }
     },confirmButton={
-        if(status==OfficeAddonStatus.TRUSTED||debug)Button(close){Text("Close")}
+        if(status==OfficeAddonStatus.TRUSTED||debug||!arm64)Button(close){Text("Close")}
         else Button({
             // Explicit user action opens Android's normal browser / installation flow.
-            val abi=android.os.Build.SUPPORTED_ABIS.firstOrNull{it=="arm64-v8a"||it=="x86_64"}
-            // Production assets are only created after a verified prototype.
-            val url=if(abi==null)"https://github.com/jackson177/FluxDocs/releases/tag/v1.2.0"
-                else "https://github.com/jackson177/FluxDocs/releases/download/v1.2.0/FluxDocs-Office-1.2.0-$abi.apk"
+            val url="https://github.com/jackson177/FluxDocs/releases/download/v1.2.0/FluxDocs-Office-1.2.0-arm64-v8a.apk"
             ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
             close()
         }){Text("Get Office add-on")}
-    },dismissButton={if(status!=OfficeAddonStatus.TRUSTED&&!debug)TextButton(close){Text("Cancel")}})
+    },dismissButton={if(status!=OfficeAddonStatus.TRUSTED&&!debug&&arm64)TextButton(close){Text("Cancel")}})
 }
 
 @Composable internal fun OfficeDocumentPanel(store:DocumentStore,doc:Doc,back:()->Unit,onOpenedCopy:(Doc)->Unit){
@@ -122,6 +124,16 @@ internal suspend fun editableOfficeCopy(store:DocumentStore,doc:Doc):Doc=withCon
     var info by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf<String?>(null)}
+    val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mimeForDoc(doc.type))){uri->
+        if(uri!=null)scope.launch{
+            busy=true
+            try{
+                store.export(doc,uri,flatten=false)
+                Toast.makeText(ctx,"Document saved",Toast.LENGTH_SHORT).show()
+            }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Couldn't save document"}
+            finally{busy=false}
+        }
+    }
     DisposableEffect(ctx){
         val lifecycle=(ctx as? androidx.activity.ComponentActivity)?.lifecycle
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
@@ -159,6 +171,9 @@ internal suspend fun editableOfficeCopy(store:DocumentStore,doc:Doc):Doc=withCon
             }
         }
         Spacer(Modifier.height(10.dp))
+        OutlinedButton({export.launch(doc.title+"."+doc.type)},Modifier.fillMaxWidth(),enabled=!busy){
+            Icon(Icons.Filled.SaveAlt,null);Spacer(Modifier.width(8.dp));Text("Save a copy")
+        }
         OutlinedButton({runCatching{store.share(doc)}.onFailure{error=it.message}},Modifier.fillMaxWidth(),enabled=!busy){
             Icon(Icons.Filled.Share,null);Spacer(Modifier.width(8.dp));Text("Share document")
         }

@@ -167,10 +167,31 @@ def open_doc(title,source):
     editor.enter_edit()
     return doc,editor
 
-def close_editor(editor):
+def close_editor(editor,export_doc=None,expected=None):
     editor.close()
     shell("input","keyevent",4);time.sleep(3)
     start_base()
+    if export_doc is not None:
+        # User-facing SAF export, not access to the private store. The saved
+        # copy must have the same bytes as the actual native editor result.
+        find(export_doc["title"],20)
+        tap("Save a copy")
+        try:
+            tap("Show roots",5)
+        except AssertionError:
+            try:tap("Open from",5)
+            except AssertionError:pass
+        try:tap("Downloads",8)
+        except AssertionError:pass
+        tap("Save")
+        exported="/sdcard/Download/"+export_doc["title"]+"."+export_doc["type"]
+        for _ in range(30):
+            try:
+                if adb("exec-out","cat","'"+exported+"'")==expected:break
+            except sp.CalledProcessError:pass
+            time.sleep(1)
+        else:raise AssertionError("SAF exported Office file differs from native editor save")
+        shot("office-exported")
     # Close the base Office panel to return to the library for the next file.
     try:tap("Back",10)
     except AssertionError:pass
@@ -203,7 +224,7 @@ try:
     with zipfile.ZipFile("edited-docx.docx") as z:
         xml=z.read("word/document.xml")
         assert b"Editable native paragraph" in xml and b"<w:b" in xml,xml[:1200]
-    shot("word-formatted");close_editor(editor)
+    shot("word-formatted");close_editor(editor,doc,edited)
     # Calc: actual native cell entry and formula recalculation, not an XML stub.
     doc,editor=open_doc("OfficeSheet",source["OfficeSheet.xlsx"])
     shot("excel-native")
@@ -227,7 +248,7 @@ try:
     shot("powerpoint-edit");close_editor(editor)
     for n,original in source.items():
         assert adb("exec-out","cat","/sdcard/Download/"+n)==original,"Original device file changed: "+n
-    print("Integrated on-device Collabora proof passed Word rich formatting, Excel cell edit and native formula recalculation, PowerPoint insert slide, all saved originals unchanged, offline.")
+    print("Integrated on-device Collabora proof passed Word rich formatting, Excel cell edit and native formula recalculation, PowerPoint insert slide, saved Word copy exported with SAF, all original files unchanged, offline.")
 finally:
     shot("office-final")
     (screens/"crashes.txt").write_bytes(adb("logcat","-b","crash","-d"))
