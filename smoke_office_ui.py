@@ -165,11 +165,22 @@ try:
     assert any("FluxSigned" in p.text for p in Document(word).paragraphs),"Word content was not edited/saved"
 
     open_doc("OfficeSheet")
-    tapxy(180,210);tapxy(600,1605);shell("input","keyevent","KEYCODE_MOVE_END");shell("input","keyevent","KEYCODE_DEL");shell("input","text","7");shell("input","keyevent","KEYCODE_ENTER")
+    # Opening the spreadsheet editor shows the software keyboard immediately.
+    # The formula field therefore sits at y=940, not the unoccluded y=1605.
+    # Use the selected A1's actual formula input; never tap the keyboard area.
+    tapxy(180,210);time.sleep(1)
+    if b"mInputShown=true" not in shell("dumpsys","input_method"):
+        tapxy(180,210);time.sleep(1)
+    shot("sheet-before-formula")
+    tapxy(430,940);time.sleep(.7)
+    shell("input","keyevent","KEYCODE_MOVE_END");shell("input","keyevent","KEYCODE_DEL")
+    shell("input","text","7");time.sleep(.5)
+    if not tap_any(["Accept"],3):
+        shell("input","keyevent","KEYCODE_ENTER")
     time.sleep(2);shot("sheet-typed")
     sheet=close_and_export("OfficeSheet","xlsx")
     w=load_workbook(sheet);v=load_workbook(sheet,data_only=True)
-    assert w["Data"]["A1"].value==7 and w["Data"]["B1"].value=="=A1*2"
+    assert w["Data"]["A1"].value==7 and w["Data"]["B1"].value=="=A1*2",(w["Data"]["A1"].value,w["Data"]["B1"].value)
     assert v["Data"]["B1"].value==14 and w["Second"]["A1"].value=="Second sheet"
 
     open_doc("OfficeSlides")
