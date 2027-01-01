@@ -421,27 +421,42 @@ final class FluxNativeChrome {
     private void showText(){
         if(!latest.optBoolean("editing")||!"text".equals(currentType))return;
         LinearLayout c=sheetContent("Insert text","Adds text at the current cursor or replaces selected text");
+        // Put the confirmation in the title row; it must stay above the IME
+        // with a real editable text field, not below an occluded scroll area.
+        TextView oldTitle=(TextView)c.getChildAt(1);c.removeView(oldTitle);
+        LinearLayout titleRow=horizontal();
+        titleRow.addView(oldTitle,new LinearLayout.LayoutParams(0,-2,1));
+        TextView insert=text("Insert",15,onPrimary,true);insert.setGravity(Gravity.CENTER);insert.setBackground(ripple(primary,24,onPrimary));
+        insert.setContentDescription("Insert text into document");
+        LinearLayout.LayoutParams actionLP=new LinearLayout.LayoutParams(dp(88),dp(44));actionLP.setMarginStart(dp(8));titleRow.addView(insert,actionLP);
+        c.addView(titleRow,1,new LinearLayout.LayoutParams(-1,-2));
         android.widget.EditText input=new android.widget.EditText(activity);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setMinLines(3);input.setMaxLines(8);input.setGravity(Gravity.TOP|Gravity.START);
+        input.setMinLines(3);input.setMaxLines(6);input.setGravity(Gravity.TOP|Gravity.START);
         input.setTextSize(16);input.setTextColor(onSurface);input.setHintTextColor(onMuted);
         input.setHint("Write or paste text…");input.setContentDescription("Text to insert");
         input.setPadding(dp(16),dp(12),dp(16),dp(12));input.setBackground(rounded(containerHigh,20));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(12);c.addView(input,p);
-        TextView insert=text("Insert text",15,onPrimary,true);insert.setGravity(Gravity.CENTER);insert.setBackground(ripple(primary,24,onPrimary));
-        insert.setContentDescription("Insert text into document");LinearLayout.LayoutParams b=new LinearLayout.LayoutParams(-1,dp(48));c.addView(insert,b);
         insert.setOnClickListener(v->{
             String value=input.getText().toString();
             if(value.isEmpty()||value.length()>32767){input.setError("Enter text to insert");return;}
+            insert.setEnabled(false);
+            android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            if(imm!=null)imm.hideSoftInputFromWindow(input.getWindowToken(),0);
             if(sheet!=null){sheet.dismiss();sheet=null;}
             handler.postDelayed(()->{
                 if(!nativeActive||!localPage())return;
+                web.requestFocus();
                 web.evaluateJavascript("window.FluxNativeChrome && window.FluxNativeChrome.insertText("+JSONObject.quote(value)+")",result->{
                     if(!"true".equals(result))Toast.makeText(activity,"Text insertion is unavailable for this selection.",Toast.LENGTH_SHORT).show();
                 });
-            },120);
+            },250);
         });
-        sheet.show();input.requestFocus();
+        sheet.show();
+        if(sheet.getWindow()!=null)sheet.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        sheet.getBehavior().setSkipCollapsed(true);
+        sheet.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+        input.requestFocus();
         input.postDelayed(()->{
             android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
             if(imm!=null)imm.showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);

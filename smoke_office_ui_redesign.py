@@ -237,7 +237,10 @@ try:
         # Native text composer inserts genuine Writer content at selection.
         tap("Text",20);find("Text to insert",15);shot("word-native-text")
         tap("Text to insert",15);shell("input","text","%sNativeText");time.sleep(.5)
-        tap("Insert text into document",15);time.sleep(1)
+        draft=find("Text to insert",10)
+        assert "NativeText" in draft.get("text",""),"Native text field did not receive input"
+        shot("word-native-text-filled")
+        tap("Insert text into document",15);time.sleep(2);shot("word-native-inserted")
         # Tap the real document canvas, then type through Android keyboard input.
         tapxy(440,600);shell("input","keyevent","KEYCODE_MOVE_END");shell("input","text","%sFluxSigned")
         time.sleep(2);shot("word-typed")
