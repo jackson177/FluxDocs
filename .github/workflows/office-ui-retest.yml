@@ -1,0 +1,59 @@
+name: Retest signed Flux Docs Expressive editor
+on:
+  push:
+    branches: [main]
+    paths: ['smoke_office_ui_redesign.py', '.github/workflows/office-ui-retest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  signed-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [docx, xlsx, pptx]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact existing signed candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$GH_REPO/actions/artifacts/18424910999" | jq -e '.digest == "sha256:ad230fdd53884968b1ccb7364e13a50279f3cacb4ce4ac1237f92cb779fff534" and .workflow_run.id == 53197472995'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53197472995
+          artifact-ids: '18424910999'
+          merge-multiple: true
+          github-token: ${{ github.token }}
+      - name: Verify candidate and dependencies
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -m pip install python-docx==1.1.2 openpyxl==3.1.5 python-pptx==1.0.2
+          sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OFFICE_RELEASE: '1'
+          OFFICE_TEST_FORMAT: ${{ matrix.format }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -partition-size 4096
+          script: |
+            adb shell getprop ro.product.cpu.abilist | grep -F arm64-v8a
+            adb shell getprop ro.dalvik.vm.native.bridge | grep -F libndk_translation.so
+            adb shell getconf PAGE_SIZE
+            python3 -u smoke_office_ui_redesign.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Signed-Expressive-office-${{ matrix.format }}
+          path: office-ui-screens/
+          if-no-files-found: error

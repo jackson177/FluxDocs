@@ -179,56 +179,63 @@ try:
     start_base();tap("Library")
     for title in ("OfficeWord","OfficeSheet","OfficeSlides","OfficeSlidesAgain"):find(title,60)
 
-    open_doc("OfficeSlides")
-    # Real presentation add-slide control on the observed mobile layout.
-    if not tap_any(["New slide","Insert slide","Add slide"]):
-        # The actual mobile add-slide FAB shifts above Gboard.
-        keyboard=b"mInputShown=true" in shell("dumpsys","input_method")
-        tapxy(830,830 if keyboard else 1495)
-    time.sleep(3);shot("slide-inserted")
-    slides=close_and_export("OfficeSlides","pptx")
-    assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
+    kind=os.environ.get("OFFICE_TEST_FORMAT","all")
+    if kind in ("all","pptx"):
+        open_doc("OfficeSlides")
+        # Real plus FAB center measured from signed UI screenshot (900x1920).
+        if b"mInputShown=true" in shell("dumpsys","input_method"):
+            shell("input","keyevent",4);time.sleep(2)
+        shot("slide-before-add-"+str(time.time_ns()))
+        tapxy(831,1547)
+        time.sleep(3);shot("slide-inserted")
+        slides=close_and_export("OfficeSlides","pptx")
+        assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
 
-    open_doc("OfficeSheet")
-    # Opening the spreadsheet editor shows the software keyboard immediately.
-    # The formula field therefore sits at y=940, not the unoccluded y=1605.
-    # Use the selected A1's actual formula input; never tap the keyboard area.
-    tapxy(180,310);time.sleep(1)
-    if b"mInputShown=true" not in shell("dumpsys","input_method"):
+        open_doc("OfficeSlidesAgain")
+        # Real plus FAB center measured from signed UI screenshot (900x1920).
+        if b"mInputShown=true" in shell("dumpsys","input_method"):
+            shell("input","keyevent",4);time.sleep(2)
+        shot("slide-before-add-"+str(time.time_ns()))
+        tapxy(831,1547)
+        time.sleep(3);shot("slide-inserted-again")
+        slides=close_and_export("OfficeSlidesAgain","pptx")
+        assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
+
+
+    if kind in ("all","xlsx"):
+        open_doc("OfficeSheet")
+        # Opening the spreadsheet editor shows the software keyboard immediately.
+        # The formula field therefore sits at y=940, not the unoccluded y=1605.
+        # Use the selected A1's actual formula input; never tap the keyboard area.
         tapxy(180,310);time.sleep(1)
-    shot("sheet-before-formula")
-    if not tap_any(["Formula bar"],5):tapxy(430,895)
-    time.sleep(.7)
-    shell("input","keyevent","KEYCODE_MOVE_END");shell("input","keyevent","KEYCODE_DEL")
-    shell("input","text","7");time.sleep(.5)
-    if not tap_any(["Accept"],3):
-        shell("input","keyevent","KEYCODE_ENTER")
-    time.sleep(2);shot("sheet-typed")
-    sheet=close_and_export("OfficeSheet","xlsx")
-    w=load_workbook(sheet);v=load_workbook(sheet,data_only=True)
-    assert w["Data"]["A1"].value==7 and w["Data"]["B1"].value=="=A1*2",(w["Data"]["A1"].value,w["Data"]["B1"].value)
-    assert v["Data"]["B1"].value==14 and w["Second"]["A1"].value=="Second sheet"
+        if b"mInputShown=true" not in shell("dumpsys","input_method"):
+            tapxy(180,310);time.sleep(1)
+        shot("sheet-before-formula")
+        if not tap_any(["Formula bar"],5):tapxy(430,895)
+        time.sleep(.7)
+        shell("input","keyevent","KEYCODE_MOVE_END");shell("input","keyevent","KEYCODE_DEL")
+        shell("input","text","7");time.sleep(.5)
+        if not tap_any(["Accept"],3):
+            shell("input","keyevent","KEYCODE_ENTER")
+        time.sleep(2);shot("sheet-typed")
+        sheet=close_and_export("OfficeSheet","xlsx")
+        w=load_workbook(sheet);v=load_workbook(sheet,data_only=True)
+        assert w["Data"]["A1"].value==7 and w["Data"]["B1"].value=="=A1*2",(w["Data"]["A1"].value,w["Data"]["B1"].value)
+        assert v["Data"]["B1"].value==14 and w["Second"]["A1"].value=="Second sheet"
 
-    open_doc("OfficeSlidesAgain")
-    # Real presentation add-slide control on the observed mobile layout.
-    if not tap_any(["New slide","Insert slide","Add slide"]):
-        # The actual mobile add-slide FAB shifts above Gboard.
-        keyboard=b"mInputShown=true" in shell("dumpsys","input_method")
-        tapxy(830,830 if keyboard else 1495)
-    time.sleep(3);shot("slide-inserted-again")
-    slides=close_and_export("OfficeSlidesAgain","pptx")
-    assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
 
-    open_doc("OfficeWord")
-    # Tap the real document canvas, then type through Android keyboard input.
-    tapxy(440,600);shell("input","keyevent","KEYCODE_MOVE_END");shell("input","text","%sFluxSigned")
-    time.sleep(2);shot("word-typed")
-    word=close_and_export("OfficeWord","docx")
-    assert any("FluxSigned" in p.text for p in Document(word).paragraphs),"Word content was not edited/saved"
+    if kind in ("all","docx"):
+        open_doc("OfficeWord")
+        # Tap the real document canvas, then type through Android keyboard input.
+        tapxy(440,600);shell("input","keyevent","KEYCODE_MOVE_END");shell("input","text","%sFluxSigned")
+        time.sleep(2);shot("word-typed")
+        word=close_and_export("OfficeWord","docx")
+        assert any("FluxSigned" in p.text for p in Document(word).paragraphs),"Word content was not edited/saved"
+
 
     for n,original in source.items():
         assert adb("exec-out","cat","/sdcard/Download/"+n)==original,"Original changed: "+n
-    print("Normal UI editing/export passed for all three Office formats; originals unchanged.")
+    print("Normal UI editing/export passed for",kind,"; originals unchanged.")
 finally:
     shot("final")
     (screens/"crashes.txt").write_bytes(adb("logcat","-b","crash","-d"))
