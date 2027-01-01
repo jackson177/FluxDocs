@@ -1,0 +1,83 @@
+name: Flux Docs Office checkpoint recovery
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/office-checkpoint-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: flux-office-checkpoint-recovery
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify checkpoint lineage before download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/53154497876" | jq -e --arg repo "$GH_REPO" '.head_sha == "1f2ef7fe7947033b6b50949a78e4956953509f8b" and .head_repository.full_name == $repo and .head_branch == "main" and .name == "Flux Docs Office source build" and .status == "completed"'
+          gh api "repos/$GH_REPO/actions/artifacts/18416571898" | jq -e '.name == "Office-source-arm64-checkpoint" and .expired == false and .digest == "sha256:1a2668ac0ef5857e3ea3b56463bdea6ad4d3e3b37f207f518438bfa6d9bff9e8" and .workflow_run.id == 53154497876'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53154497876
+          artifact-ids: 18416571898
+          path: checkpoint
+          github-token: ${{ github.token }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Recover verified source-built AAR and notices
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/flux-office"
+          mkdir -p "$work"
+          copy_exact() {
+            mapfile -t results < <(find checkpoint -type f -name "$1")
+            test "${#results[@]}" -eq 1
+            cp "${results[0]}" "$work/$2"
+          }
+          copy_exact engine-arm64-v8a.aar engine-arm64-v8a.aar
+          copy_exact engine-arm64-v8a.provenance.txt engine-arm64-v8a.provenance.txt
+          copy_exact dependency-sha256.txt dependency-sha256.txt
+          copy_exact download.lst engine-download.lst
+          copy_exact COPYING upstream-COPYING
+          grep -F 'Translations: 9e1674de372f98b545637c1deb9445cc1f1de8a9' "$work/engine-arm64-v8a.provenance.txt"
+          python3 office-addon/tools/prepare_engine.py --abi arm64-v8a --application-id com.flux.docs.office --built-aar "$work/engine-arm64-v8a.aar" --source "$work/source"
+          test -s "$work/source/COPYING"
+          cmp "$work/upstream-COPYING" "$work/source/COPYING"
+          gradle -PwithOfficeAddon=true :office-addon:assembleRelease --no-daemon --console=plain
+          mkdir -p source-release
+          cp office-addon/build/outputs/apk/release/office-addon-release-unsigned.apk source-release/
+          cp "$work/"{engine-arm64-v8a.provenance.txt,dependency-sha256.txt,engine-download.lst,upstream-COPYING} source-release/
+          cp office-addon/build/prepared/assets/{license.html,notice.txt,flux-engine-provenance.txt} source-release/
+          sha256sum source-release/office-addon-release-unsigned.apk
+          python3 - <<'PY'
+          import tempfile, pathlib, subprocess, zipfile
+          with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile('source-release/office-addon-release-unsigned.apk') as z:
+              libs=[n for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')]
+              assert libs and 'lib/arm64-v8a/liblo-native-code.so' in libs
+              for i,n in enumerate(libs):
+                  assert n.startswith('lib/arm64-v8a/'),n
+                  f=pathlib.Path(tmp,str(i));f.write_bytes(z.read(n))
+                  assert 'AArch64' in subprocess.check_output(['readelf','-hW',str(f)],text=True),n
+                  segments=[ln.split()[-1] for ln in subprocess.check_output(['readelf','-lW',str(f)],text=True).splitlines() if ln.strip().startswith('LOAD ')]
+                  assert segments and all(int(x,16)>=0x4000 for x in segments),(n,segments)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Office-source-arm64-unsigned
+          path: source-release/
+          if-no-files-found: error
