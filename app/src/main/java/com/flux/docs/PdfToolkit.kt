@@ -18,6 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -390,19 +393,22 @@ fun PdfToolkit(store:DocumentStore,documents:List<Doc>,initialDoc:Doc?,back:()->
                 item{
                     OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),enabled=!busy,singleLine=true,label={Text("Search PDFs")},leadingIcon={Icon(Icons.Filled.Search,null)},shape=RoundedCornerShape(28.dp))
                 }
-                val available=library.filter{it.title.contains(query,true)}
+                val available=library.filter{it.title.contains(query.trim(),true)}
                 if(available.isEmpty())item{Hint("No matching PDFs. Import one from your library first.")}
                 itemsIndexed(available,key={_,d->d.id}){_,d->
                     val active=d.id in selected
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(active)colors.secondaryContainer else colors.surfaceContainer).clickable(enabled=!busy){toggle(d)}.padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(active)colors.secondaryContainer else colors.surfaceContainer)
+                        .clickable(enabled=!busy){toggle(d)}
+                        .semantics{contentDescription="Select PDF ${d.title}";stateDescription=if(active)"Selected"else"Not selected"}
+                        .padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
                         Icon(Icons.Filled.PictureAsPdf,null,tint=colors.primary)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)){
                             Text(d.title,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                             Hint(if(d.externalPath!=null)"PDF · Device" else "PDF · Flux Docs")
                         }
-                        if(merge)Checkbox(active,{toggle(d)},enabled=!busy)
-                        else RadioButton(active,{toggle(d)},enabled=!busy)
+                        if(merge)Checkbox(active,null,enabled=!busy)
+                        else RadioButton(active,null,enabled=!busy)
                     }
                 }
                 if(merge&&chosen.isNotEmpty()){
@@ -420,7 +426,11 @@ fun PdfToolkit(store:DocumentStore,documents:List<Doc>,initialDoc:Doc?,back:()->
                     item{
                         Spacer(Modifier.height(8.dp))
                         if(loadingPages)LinearProgressIndicator(Modifier.fillMaxWidth())
-                        else Hint(pageError ?: "$count pages · ${formatPdfBytes(if(single.externalPath!=null)single.externalSize else store.file(single).length())}")
+                        else if(pageError!=null)Hint(pageError!!)
+                        else {
+                            val sizeLabel=formatPdfBytes(if(single.externalPath!=null)single.externalSize else store.file(single).length())
+                            Text("$count pages · $sizeLabel",Modifier.semantics{contentDescription="$count pages, $sizeLabel"},color=colors.onSurfaceVariant,fontSize=14.sp)
+                        }
                     }
                     if(op==PdfOperation.Split)item{
                         Section("Pages per PDF")

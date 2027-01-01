@@ -97,8 +97,8 @@ def verify_pdf_toolkit(tap, tap_tab, find, shell, adb, shot, back, nodes, text):
     find("Make PDFs work for you")
     shot("pdf-toolkit")
     click_visible("Merge")
-    click_visible("NewDevice")
-    click_visible("DeviceOnly")
+    click_visible("Select PDF NewDevice")
+    click_visible("Select PDF DeviceOnly")
     shot("pdf-merge")
     tap("Create merged PDF")
     find("PDFs ready", 90)
@@ -107,7 +107,7 @@ def verify_pdf_toolkit(tap, tap_tab, find, shell, adb, shot, back, nodes, text):
     tap("Done")
     back()  # return to toolkit operation list
     click_visible("Rotate")
-    click_visible("Merged PDF")
+    click_visible("Select PDF Merged PDF")
     tap("Create rotated PDF")
     find("PDFs ready", 90)
     rotated = verify_file("Merged PDF rotate", 2, [90, 90])
@@ -140,28 +140,39 @@ def verify_pdf_toolkit(tap, tap_tab, find, shell, adb, shot, back, nodes, text):
     else:
         raise AssertionError(("Toolkit fixtures not indexed", found))
 
-    def start_tool(op, source_name):
+    def start_tool(op, source_name, page_count, action):
         tap_tab("Home")
         click_visible("PDF toolkit")
         click_visible(op)
         click_visible("Search PDFs")
-        text(source_name)
+        text(source_name + " ")  # Trailing IME whitespace must not hide matching documents.
         back()  # Hide keyboard, leaving the filtered list and controls.
-        click_visible(source_name)
+        click_visible("Select PDF " + source_name)
+        # Assert selection, page load and derived output title before tapping the action.
+        scroll_find(f"{page_count} pages")
+        scroll_find(source_name + " " + op.lower())
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            node = find(action, 5)
+            if node.get("enabled") == "true":
+                break
+            time.sleep(0.5)
+        else:
+            raise AssertionError(("PDF action not enabled after selection", op, source_name))
 
     def finish_single():
         tap("Done")  # Dismiss result, keeping toolkit open.
         back()       # Toolkit operation list.
         back()       # Home.
 
-    start_tool("Split", "ToolkitOrder")
+    start_tool("Split", "ToolkitOrder", 4, "Create PDFs")
     tap("Create PDFs")
     find("PDFs ready", 90)
     for n in range(1, 5):
         verify_file(f"ToolkitOrder split {n}", 1, page_order=[n])
     tap("Done")      # Multi-result confirm exits toolkit to home.
 
-    start_tool("Extract", "ToolkitOrder")
+    start_tool("Extract", "ToolkitOrder", 4, "Create extracted PDF")
     click_visible("Pages or ranges")
     shell("input", "keyevent", 123, 67, 67, 67)  # Move to end and replace the default 'all'.
     text("4,2")
@@ -171,14 +182,14 @@ def verify_pdf_toolkit(tap, tap_tab, find, shell, adb, shot, back, nodes, text):
     verify_file("ToolkitOrder extract", 2, page_order=[4, 2])
     finish_single()
 
-    start_tool("Reorder", "ToolkitOrder")
+    start_tool("Reorder", "ToolkitOrder", 4, "Create reordered PDF")
     click_visible("Reverse order")
     tap("Create reordered PDF")
     find("PDFs ready", 90)
     verify_file("ToolkitOrder reorder", 4, page_order=[4, 3, 2, 1])
     finish_single()
 
-    start_tool("Compress", "ToolkitCompress")
+    start_tool("Compress", "ToolkitCompress", 1, "Create compressed PDF")
     click_visible("Small file")
     shot("pdf-compress")
     tap("Create compressed PDF")
