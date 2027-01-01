@@ -79,7 +79,14 @@ def editor_has_focus():
     return any(ADDON.encode() in line for line in shell("dumpsys","activity","activities").splitlines() if b"ResumedActivity" in line or b"mResumedActivity" in line)
 def wait_editor(title):
     deadline=time.monotonic()+240
+    captured=False
+    beginning=time.monotonic()
     while time.monotonic()<deadline:
+        if not captured and time.monotonic()-beginning>12:
+            pid=shell("pidof",ADDON).decode().strip().split()
+            if pid:
+                (screens/(title+"-early-log.txt")).write_bytes(adb("logcat","-d","--pid="+pid[0]))
+                captured=True
         if editor_has_focus():
             ns=nodes()
             if any(n.get("class")=="android.webkit.WebView" for n in ns):
@@ -163,18 +170,19 @@ try:
         assert b"DEBUGGABLE" not in shell("dumpsys","package",ADDON)
     print("Runtime ABI",shell("getprop","ro.product.cpu.abilist").decode().strip(),"page size",shell("getconf","PAGE_SIZE").decode().strip())
     source=make_fixtures()
+    source["OfficeSlidesAgain.pptx"]=source["OfficeSlides.pptx"]
     for n in source:adb("push",n,"/sdcard/Download/"+n)
     shell("svc","wifi","disable");shell("svc","data","disable")
     shell("appops","set","--uid",PKG,"MANAGE_EXTERNAL_STORAGE","allow")
     start_base();tap("Library")
-    for title in ("OfficeWord","OfficeSheet","OfficeSlides"):find(title,60)
+    for title in ("OfficeWord","OfficeSheet","OfficeSlides","OfficeSlidesAgain"):find(title,60)
 
-    open_doc("OfficeWord")
-    # Tap the real document canvas, then type through Android keyboard input.
-    tapxy(440,550);shell("input","keyevent","KEYCODE_MOVE_END");shell("input","text","%sFluxSigned")
-    time.sleep(2);shot("word-typed")
-    word=close_and_export("OfficeWord","docx")
-    assert any("FluxSigned" in p.text for p in Document(word).paragraphs),"Word content was not edited/saved"
+    open_doc("OfficeSlides")
+    # Real presentation add-slide control on the observed mobile layout.
+    if not tap_any(["New slide","Insert slide","Add slide"]):tapxy(830,1536)
+    time.sleep(3);shot("slide-inserted")
+    slides=close_and_export("OfficeSlides","pptx")
+    assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
 
     open_doc("OfficeSheet")
     # Opening the spreadsheet editor shows the software keyboard immediately.
@@ -195,12 +203,19 @@ try:
     assert w["Data"]["A1"].value==7 and w["Data"]["B1"].value=="=A1*2",(w["Data"]["A1"].value,w["Data"]["B1"].value)
     assert v["Data"]["B1"].value==14 and w["Second"]["A1"].value=="Second sheet"
 
-    open_doc("OfficeSlides")
+    open_doc("OfficeSlidesAgain")
     # Real presentation add-slide control on the observed mobile layout.
     if not tap_any(["New slide","Insert slide","Add slide"]):tapxy(830,1536)
-    time.sleep(3);shot("slide-inserted")
-    slides=close_and_export("OfficeSlides","pptx")
+    time.sleep(3);shot("slide-inserted-again")
+    slides=close_and_export("OfficeSlidesAgain","pptx")
     assert len(Presentation(slides).slides)==2,"PowerPoint did not save two slides"
+
+    open_doc("OfficeWord")
+    # Tap the real document canvas, then type through Android keyboard input.
+    tapxy(440,550);shell("input","keyevent","KEYCODE_MOVE_END");shell("input","text","%sFluxSigned")
+    time.sleep(2);shot("word-typed")
+    word=close_and_export("OfficeWord","docx")
+    assert any("FluxSigned" in p.text for p in Document(word).paragraphs),"Word content was not edited/saved"
 
     for n,original in source.items():
         assert adb("exec-out","cat","/sdcard/Download/"+n)==original,"Original changed: "+n
